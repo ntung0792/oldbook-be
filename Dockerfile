@@ -9,5 +9,6 @@ FROM eclipse-temurin:21-jre
 RUN useradd --system app && mkdir -p /data/photos && chown -R app /data
 COPY --from=build /build/target/oldbook.jar /app.jar
 USER app
+ENV PHOTOS_DIR=/data/photos
 EXPOSE 8080
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-jar", "/app.jar"]

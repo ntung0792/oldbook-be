@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -27,6 +28,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(ApiException.class)
 	ResponseEntity<Object> handleApi(ApiException ex) {
 		return respond(ex.status(), ex.getMessage(), ex.errors(), HttpHeaders.EMPTY);
+	}
+
+	/** Two saves at the same moment: the second one is refused. */
+	@ExceptionHandler(OptimisticLockingFailureException.class)
+	ResponseEntity<Object> handleConcurrentEdit(OptimisticLockingFailureException ex) {
+		return respond(HttpStatus.CONFLICT, "Sách đã được sửa ở nơi khác. Vui lòng tải lại trang.", List.of(),
+				HttpHeaders.EMPTY);
 	}
 
 	@ExceptionHandler(Exception.class)

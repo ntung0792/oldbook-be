@@ -28,3 +28,18 @@ Check: http://localhost:8080/actuator/health
 To use your own database, set `DB_URL`, `DB_USER` and `DB_PASSWORD` and run `./mvnw spring-boot:run`.
 
 Database changes are Flyway scripts in `src/main/resources/db/migration`. Never edit a script that has already been released; add a new one.
+
+## Categories
+
+The list is fixed. To change it, add a script such as `V9__rename_category.sql`:
+
+```sql
+UPDATE category SET name = 'Tên mới', slug = 'ten-moi' WHERE slug = 'khac';
+INSERT INTO category (name, slug, position) VALUES ('Nấu ăn', 'nau-an', 11);
+```
+
+Move books to another category before deleting one. `position` sets the order.
+
+## Local account
+
+`spring-boot:test-run` and the tests use `admin` / `mat-khau-thu`. It exists only there. The server account comes from `deploy/.env`.
