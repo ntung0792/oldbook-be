@@ -40,6 +40,8 @@ public class OpenAiStandIn {
 	public volatile long delayMillis;
 	/** Replaces the built-in answers when set: (schema name, request body) to answer JSON text. */
 	public volatile BiFunction<String, JsonNode, String> script;
+	/** Requests containing these words get status 400. */
+	public volatile String refuseTextWith;
 	/** Runs while a request is being answered. */
 	public volatile Runnable meanwhile;
 
@@ -66,6 +68,7 @@ public class OpenAiStandIn {
 		delayMillis = 0;
 		script = null;
 		meanwhile = null;
+		refuseTextWith = null;
 	}
 
 	private void handle(HttpExchange exchange, java.util.function.Function<JsonNode, Object> work) throws IOException {
@@ -81,6 +84,8 @@ public class OpenAiStandIn {
 		catch (InterruptedException ex) {
 			Thread.currentThread().interrupt();
 		}
+		String refused = refuseTextWith;
+		int status = refused != null && body.toString().contains(refused) ? 400 : this.status;
 		byte[] answer = json.writeValueAsBytes(status == 200 ? work.apply(body) : Map.of("error", Map.of("message", "echo " + body)));
 		exchange.getResponseHeaders().add("Content-Type", "application/json");
 		exchange.sendResponseHeaders(status, answer.length);

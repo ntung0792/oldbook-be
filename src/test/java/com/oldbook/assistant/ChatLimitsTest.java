@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.Map;
 
 import com.oldbook.assistant.ChatLimits.Verdict;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,7 @@ class ChatLimitsTest {
 	private Instant now = Instant.parse("2027-01-15T10:00:00Z");
 
 	private final ChatLimits limits = new ChatLimits(new AssistantProperties(true, "k", "u", "e", "c", "low",
-			BigDecimal.TEN, BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, Duration.ofSeconds(1), 8, 0.7, 20, 5, 40),
+			BigDecimal.TEN, Map.of(), Duration.ofSeconds(1), 8, 0.7, 20, 5, 40),
 			new Clock() {
 				@Override
 				public ZoneId getZone() {

@@ -12,9 +12,12 @@ import com.oldbook.IntegrationTest;
 import com.oldbook.OpenAiStandIn;
 import com.oldbook.assistant.AssistantUnavailable.Reason;
 import com.oldbook.catalog.BookInput;
+import com.oldbook.catalog.BookRepository;
 import com.oldbook.catalog.BookService;
 import com.oldbook.catalog.BookStatus;
 import com.oldbook.catalog.BookViews.BookDetail;
+import com.oldbook.catalog.CategoryRepository;
+import com.oldbook.common.AddressFingerprint;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,6 +26,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -51,14 +55,30 @@ class AssistantTest {
 	@Autowired
 	AiBudget budget;
 	@Autowired
-	BookKnowledge knowledge;
+	BookRepository repository;
 	@Autowired
 	BookService books;
 	@Autowired
 	TransactionTemplate transaction;
+	@Autowired
+	AssistantProperties settings;
+	@Autowired
+	BookFinder finder;
+	@Autowired
+	CategoryRepository categories;
+	@Autowired
+	AddressFingerprint fingerprint;
+
+	private java.time.Instant now;
+	/** Like the application's own, but new for each test and with a clock that the test moves. */
+	private BookKnowledge knowledge;
 
 	@BeforeEach
 	void clean() {
+		now = java.time.Instant.now();
+		var clock = org.mockito.Mockito.mock(java.time.Clock.class);
+		org.mockito.Mockito.when(clock.instant()).thenAnswer(call -> now);
+		knowledge = new BookKnowledge(openAi, settings, repository, jdbc, transaction, clock);
 		jdbc.update("delete from book");
 		jdbc.update("delete from ai_budget");
 		jdbc.update("delete from ai_usage");
@@ -135,6 +155,53 @@ class AssistantTest {
 	}
 
 	@Test
+	void theFullHoldIsStoredBeforeTheCallAndNothingIsLockedMeanwhile() {
+		var during = new java.util.concurrent.atomic.AtomicReference<BigDecimal>();
+		standIn.meanwhile = () -> {
+			during.set(spent()); // what a crash at this moment would leave behind
+			jdbc.execute((java.sql.Connection connection) -> {
+				try (var statement = connection.createStatement()) {
+					statement.execute("set lock_timeout = '200ms'");
+					statement.executeUpdate("update ai_budget set spent_usd = spent_usd");
+					statement.execute("reset lock_timeout");
+				}
+				return null;
+			});
+		};
+		openAi.embed(List.of("một"));
+		assertThat(during.get()).isGreaterThan(new BigDecimal("0.00002"));
+		assertThat(spent()).isEqualByComparingTo("0.0000002");
+	}
+
+	@Test
+	void aConnectionThatWasNeverMadeCostsNothing() throws Exception {
+		int closedPort;
+		try (var socket = new java.net.ServerSocket(0)) {
+			closedPort = socket.getLocalPort();
+		}
+		var unreachable = new OpenAi(settings("http://127.0.0.1:" + closedPort, settings.chatModel(), true, 8, 40), budget, json);
+		assertThatThrownBy(() -> unreachable.embed(List.of("a"))).isInstanceOf(AssistantUnavailable.class);
+		assertThat(spent()).isEqualByComparingTo("0");
+	}
+
+	@Test
+	void aModelWithoutItsOwnPriceStopsTheStart() {
+		assertThatThrownBy(() -> new OpenAi(settings(settings.baseUrl(), "dearer-model", true, 8, 40), budget, json))
+				.isInstanceOf(IllegalStateException.class).hasMessageContaining("dearer-model");
+	}
+
+	@Test
+	void theBudgetMonthFollowsUtc() {
+		var lastSecond = java.time.Instant.parse("2027-01-31T23:59:59Z"); // already February in Vietnam
+		AiBudget.Hold january = budgetAt(lastSecond).hold(new BigDecimal("4"));
+		AiBudget.Hold february = budgetAt(lastSecond.plusSeconds(1)).hold(new BigDecimal("9"));
+		assertThat(january.month()).isEqualTo("2027-01-01");
+		assertThat(february.month()).isEqualTo("2027-02-01");
+		budgetAt(lastSecond.plusSeconds(5)).settle(january, BigDecimal.ONE); // answered after midnight
+		assertThat(jdbc.queryForList("select spent_usd::int from ai_budget order by month", Integer.class)).containsExactly(1, 9);
+	}
+
+	@Test
 	void neverCallsInsideATransaction() {
 		assertThatThrownBy(() -> transaction.executeWithoutResult(status -> openAi.embed(List.of("a"))))
 				.isInstanceOf(IllegalStateException.class);
@@ -181,19 +248,114 @@ class AssistantTest {
 	}
 
 	@Test
-	void failuresAreTriedAgainLater() {
+	void afterALongOutageABookIsReadyWithinFiveMinutes() {
 		BookDetail book = book("Mắt biếc", 50_000, "x", BookStatus.AVAILABLE);
 		standIn.status = 503;
-		sync();
-		sync();
-		assertThat(standIn.requests).as("waits before trying again").hasSize(1);
+		runSyncFor(java.time.Duration.ofHours(3));
+		assertThat(embedded(book.id())).isFalse();
+
 		standIn.status = 200;
-		jdbc.update("update book set embed_after = now() - interval '1 second'");
-		sync();
+		runSyncFor(java.time.Duration.ofMinutes(5));
+		assertThat(embedded(book.id())).isTrue();
+	}
+
+	@Test
+	void aLongOutageUsesLittleOfTheBudgetHoweverManyBooksWait() {
+		for (int i = 0; i < 45; i++) {
+			book("Sách " + i, 50_000, "x", BookStatus.AVAILABLE);
+		}
+		standIn.status = 401;
+		runSyncFor(java.time.Duration.ofHours(3));
+		assertThat(standIn.requests).hasSizeBetween(40, 50); // one call every 4 minutes
+		assertThat(standIn.requests.getLast().body().get("input")).hasSize(1);
+		assertThat(standIn.requests.stream().skip(5).map(r -> r.body().get("input").toString()).distinct().count())
+				.as("not always the same book").isGreaterThan(10);
+
+		standIn.status = 200;
+		runSyncFor(java.time.Duration.ofMinutes(5));
+		assertThat(jdbc.queryForObject("select count(*) from book where embedding is null", Integer.class)).isZero();
+	}
+
+	@Test
+	void aRefusedTextIsTriedLessOftenUntilItIsEdited() {
+		BookDetail bad = book("Bị từ chối", 50_000, "x", BookStatus.AVAILABLE);
+		standIn.status = 400;
+		runSyncFor(java.time.Duration.ofHours(1));
+		int early = standIn.requests.size();
+		assertThat(early).isBetween(11, 13);
+		runSyncFor(java.time.Duration.ofHours(3));
+		assertThat(standIn.requests.size() - early).as("hourly").isBetween(2, 4);
+
+		standIn.status = 200;
+		books.update(bad.id(), input("Đã sửa", 50_000, "x", books.get(bad.id()).version()));
+		runSyncFor(java.time.Duration.ofSeconds(20));
+		assertThat(embedded(bad.id())).as("the new text does not wait").isTrue();
+	}
+
+	@Test
+	void oneRefusedTextDoesNotHoldUpTheOthers() {
+		BookDetail bad = book("Bị từ chối", 50_000, "x", BookStatus.AVAILABLE);
+		BookDetail good = book("Mắt biếc", 50_000, "x", BookStatus.AVAILABLE);
+		standIn.refuseTextWith = "Bị từ chối";
+		runSyncFor(java.time.Duration.ofMinutes(5));
+		assertThat(embedded(good.id())).isTrue();
+		assertThat(embedded(bad.id())).isFalse();
+	}
+
+	@Test
+	void aTextEditedWhileTheOldOneIsRefusedDoesNotWait() {
+		BookDetail book = book("Tên cũ", 50_000, "x", BookStatus.AVAILABLE);
+		standIn.status = 400;
+		standIn.meanwhile = () -> {
+			standIn.meanwhile = null;
+			books.update(book.id(), input("Tên mới", 50_000, "x", book.version()));
+		};
+		knowledge.refreshBatch();
+		standIn.status = 200;
+		knowledge.refreshBatch();
 		assertThat(embedded(book.id())).isTrue();
 	}
 
 	// OBS-22: grounded answers
+
+	@Test
+	void categoryAndLowestPriceAreRespected() {
+		String category = jdbc.queryForObject("select slug from category where id = 2", String.class);
+		inCategory(2, "Đúng kệ đúng giá", 60_000);
+		inCategory(2, "Đúng kệ quá rẻ", 20_000);
+		inCategory(3, "Sai kệ đúng giá", 60_000);
+		sync();
+		standIn.script = (name, body) -> {
+			if (name.equals("book_search")) {
+				return json.writeValueAsString(Map.of("on_topic", true, "search_text", "kệ giá", "min_price_vnd", 50_000, "category", category));
+			}
+			return suggestAll(body);
+		};
+		JsonNode reply = ask("kệ này, trên 50 nghìn", List.of());
+		assertThat(sentBooks()).contains("Đúng kệ đúng giá").doesNotContain("quá rẻ", "Sai kệ");
+		assertThat(titles(reply)).containsExactly("Đúng kệ đúng giá");
+
+		standIn.script = (name, body) -> name.equals("book_search")
+				? json.writeValueAsString(Map.of("on_topic", true, "search_text", "kệ giá")) : suggestAll(body);
+		assertThat(titles(ask("kệ giá", List.of()))).as("without limits all three fit").hasSize(3);
+	}
+
+	@Test
+	void aBookDeletedMeanwhileIsNotReturned() {
+		BookDetail book = book("Vụ án một", 40_000, "thám tử", BookStatus.AVAILABLE);
+		sync();
+		standIn.script = (name, body) -> {
+			if (name.equals("book_search")) {
+				return search("vụ án thám tử", null);
+			}
+			books.delete(book.id());
+			return suggestAll(body);
+		};
+		JsonNode reply = ask("thám tử", List.of());
+		assertThat(sentBooks()).contains("Vụ án một");
+		assertThat(reply.get("outcome").asString()).isEqualTo("NO_MATCH");
+		assertThat(reply.get("books")).isEmpty();
+	}
 
 	@Test
 	void suggestsRealBooksWithDatabaseFacts() {
@@ -277,6 +439,11 @@ class AssistantTest {
 	void aBookNotYetPreparedIsFoundByTitleOrAuthor() {
 		book("Dế Mèn phiêu lưu ký", 40_000, "x", BookStatus.AVAILABLE);
 		assertThat(titles(ask("có \"dế mèn\" không", List.of()))).containsExactly("Dế Mèn phiêu lưu ký");
+
+		books.changeStatus(books.create(new BookInput("Truyện Tây Bắc", "Tô Hoài", 30_000L, 1L, "y", null, null, null, null, null)).id(),
+				BookStatus.AVAILABLE);
+		assertThat(titles(ask("sách của \"to hoai\"", List.of()))).as("author, typed without accents").containsExactly("Truyện Tây Bắc");
+		assertThat(jdbc.queryForObject("select count(*) from book where embedding is not null", Integer.class)).isZero();
 	}
 
 	@Test
@@ -347,16 +514,28 @@ class AssistantTest {
 	}
 
 	@Test
+	void switchedOffBusyAndDailyLimitAreExplainedToo() {
+		book("Mắt biếc", 50_000, "x", BookStatus.AVAILABLE);
+		var off = controller(settings(settings.baseUrl(), settings.chatModel(), false, 8, 40));
+		assertThat(off.status().available()).isFalse();
+		expect(ask(off), Assistant.Outcome.UNAVAILABLE, "tạm nghỉ");
+		expect(ask(controller(settings(settings.baseUrl(), settings.chatModel(), true, 0, 40))), Assistant.Outcome.LIMITED, "cùng lúc");
+		expect(ask(controller(settings(settings.baseUrl(), settings.chatModel(), true, 8, 0))), Assistant.Outcome.LIMITED, "Hôm nay");
+		assertThat(standIn.requests).isEmpty();
+	}
+
+	@Test
 	void noAddressSessionOrChatTextIsKept(CapturedOutput output) {
 		MvcTestResult result = post("chuyện-rất-riêng", List.of(), null, "203.0.113.77");
 		String session = result.getResponse().getCookie(ChatController.COOKIE).getValue();
+		String hidden = fingerprint.of("203.0.113.77"); // the key is the same until midnight
 		StringBuilder database = new StringBuilder();
 		for (String table : jdbc.queryForList("select tablename from pg_tables where schemaname = 'public'", String.class)) {
 			database.append(jdbc.queryForList("select * from " + table));
 		}
 		assertThat(database.toString()).contains("questions=1")
-				.doesNotContain("chuyện-rất-riêng", "203.0.113", session);
-		assertThat(output).doesNotContain("chuyện-rất-riêng", "203.0.113", session);
+				.doesNotContain("chuyện-rất-riêng", "203.0.113", session, hidden);
+		assertThat(output).doesNotContain("chuyện-rất-riêng", "203.0.113", session, hidden);
 	}
 
 	@Test
@@ -371,6 +550,51 @@ class AssistantTest {
 
 	private static BookInput input(String title, long price, String description, Integer version) {
 		return new BookInput(title, "Không rõ", price, 1L, description, null, null, null, null, version);
+	}
+
+	private void inCategory(long category, String title, long price) {
+		books.changeStatus(books.create(new BookInput(title, "Không rõ", price, category, "kệ giá", null, null, null, null, null)).id(),
+				BookStatus.AVAILABLE);
+	}
+
+	/** A model that suggests everything it was given. */
+	private String suggestAll(JsonNode body) {
+		String content = body.get("input").valueStream().toList().getLast().get("content").asString();
+		JsonNode listed = json.readTree(content.substring(content.indexOf('\n') + 1, content.indexOf("\nREADER'S WISH")));
+		return json.writeValueAsString(Map.of("introduction", "Đây:", "suggestions", listed.valueStream()
+				.map(book -> Map.of("book_number", book.get("book_number").asLong(), "reason", "hợp")).toList()));
+	}
+
+	/** Runs the background job every 10 seconds of a pretended time, as the real settings do. */
+	private void runSyncFor(java.time.Duration time) {
+		for (java.time.Instant end = now.plus(time); now.isBefore(end); now = now.plusSeconds(10)) {
+			knowledge.refresh();
+		}
+	}
+
+	private AssistantProperties settings(String url, String chatModel, boolean enabled, int simultaneous, int perDay) {
+		return new AssistantProperties(enabled, settings.apiKey(), url, settings.embeddingModel(), chatModel, settings.reasoningEffort(),
+				settings.monthlyLimitUsd(), settings.prices(), settings.timeout(), simultaneous, settings.maxDistance(), 20, 5, perDay);
+	}
+
+	private AiBudget budgetAt(java.time.Instant moment) {
+		return new AiBudget(jdbc, settings, java.time.Clock.fixed(moment, java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
+	}
+
+	private ChatController controller(AssistantProperties changed) {
+		var assistant = new Assistant(new OpenAi(changed, budget, json), finder, categories, json, changed);
+		return new ChatController(assistant, finder, new ChatLimits(changed, java.time.Clock.systemUTC()), budget, fingerprint, changed);
+	}
+
+	private static Assistant.Reply ask(ChatController controller) {
+		return controller.ask(new ChatController.Question("mắt biếc", List.of()), null, new MockHttpServletRequest()).getBody();
+	}
+
+	private static void expect(Assistant.Reply reply, Assistant.Outcome outcome, String words) {
+		assertThat(reply.outcome()).isEqualTo(outcome);
+		assertThat(reply.text()).contains(words);
+		assertThat(reply.books()).as("ordinary search").singleElement()
+				.satisfies(found -> assertThat(found.book().title()).isEqualTo("Mắt biếc"));
 	}
 
 	private void sync() {

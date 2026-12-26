@@ -4,7 +4,11 @@ package com.oldbook.assistant;
 class AssistantUnavailable extends RuntimeException {
 
 	enum Reason {
-		OFF, BUDGET_SPENT, BUSY, FAILED
+		OFF, BUDGET_SPENT, BUSY,
+		/** The service did not work: worth trying again soon. */
+		FAILED,
+		/** The service works but does not accept this content. */
+		REFUSED
 	}
 
 	private final Reason reason;

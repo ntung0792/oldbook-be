@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import com.oldbook.assistant.AssistantProperties.Price;
 import com.oldbook.assistant.AssistantUnavailable.Reason;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,16 +40,15 @@ class OpenAi {
 	private final AiBudget budget;
 	private final JsonMapper json;
 	private final RestClient http;
+	private final Price chatPrice;
+	private final Price embeddingPrice;
 
 	OpenAi(AssistantProperties settings, AiBudget budget, JsonMapper json) {
 		this.settings = settings;
 		this.budget = budget;
 		this.json = json;
-		for (BigDecimal price : new BigDecimal[] {settings.chatInputPrice(), settings.chatOutputPrice(), settings.embeddingPrice()}) {
-			if (price == null || price.signum() <= 0) {
-				throw new IllegalStateException("Every assistant price must be set, or spending cannot be limited.");
-			}
-		}
+		this.chatPrice = price(settings, settings.chatModel(), true);
+		this.embeddingPrice = price(settings, settings.embeddingModel(), false);
 		var requests = new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
 		requests.setReadTimeout(settings.timeout());
 		this.http = RestClient.builder().requestFactory(requests).baseUrl(settings.baseUrl())
@@ -61,7 +61,7 @@ class OpenAi {
 
 	List<float[]> embed(List<String> texts) {
 		JsonNode response = call("/embeddings",
-				Map.of("model", settings.embeddingModel(), "input", texts), settings.embeddingPrice(), 0,
+				Map.of("model", settings.embeddingModel(), "input", texts), embeddingPrice, 0,
 				"prompt_tokens", null);
 		List<float[]> vectors = new ArrayList<>();
 		for (JsonNode item : response.path("data")) {
@@ -89,7 +89,7 @@ class OpenAi {
 				"max_output_tokens", maxOutputTokens,
 				"store", false,
 				"text", Map.of("format", Map.of("type", "json_schema", "name", name, "strict", true, "schema", schema))),
-				settings.chatInputPrice(), maxOutputTokens, "input_tokens", "output_tokens");
+				chatPrice, maxOutputTokens, "input_tokens", "output_tokens");
 		if (!response.path("status").asString("").equals("completed")) {
 			throw new AssistantUnavailable(Reason.FAILED, "answer not completed");
 		}
@@ -108,7 +108,7 @@ class OpenAi {
 		throw new AssistantUnavailable(Reason.FAILED, "no answer text");
 	}
 
-	private JsonNode call(String path, Map<String, Object> body, BigDecimal inputPrice, int maxOutputTokens,
+	private JsonNode call(String path, Map<String, Object> body, Price price, int maxOutputTokens,
 			String inputCount, String outputCount) {
 		if (!settings.ready()) {
 			throw new AssistantUnavailable(Reason.OFF, "switched off");
@@ -118,7 +118,7 @@ class OpenAi {
 		}
 		byte[] request = json.writeValueAsBytes(body);
 		// A token is at least one byte, so the size of the request is a safe upper bound for its tokens.
-		var hold = budget.hold(cost(request.length + 1000L, inputPrice).add(cost(maxOutputTokens, settings.chatOutputPrice())));
+		var hold = budget.hold(cost(request.length + 1000L, price.input()).add(cost(maxOutputTokens, price.output())));
 		if (hold == null) {
 			throw new AssistantUnavailable(Reason.BUDGET_SPENT, "monthly limit reached");
 		}
@@ -130,7 +130,9 @@ class OpenAi {
 		catch (RestClientResponseException ex) {
 			// The error body can repeat part of the request or key, so only the status is logged.
 			log.warn("OpenAI refused {} with status {}", path, ex.getStatusCode().value());
-			throw new AssistantUnavailable(Reason.FAILED, "status " + ex.getStatusCode().value());
+			int status = ex.getStatusCode().value();
+			throw new AssistantUnavailable(status == 400 || status == 413 || status == 422 ? Reason.REFUSED : Reason.FAILED,
+					"status " + status);
 		}
 		catch (ResourceAccessException ex) {
 			log.warn("OpenAI could not be reached for {}: {}", path, ex.getMostSpecificCause().getClass().getSimpleName());
@@ -147,11 +149,21 @@ class OpenAi {
 		if (usage.path(inputCount).isNumber()) {
 			long input = usage.path(inputCount).asLong();
 			long output = outputCount == null ? 0 : usage.path(outputCount).asLong(maxOutputTokens);
-			BigDecimal real = cost(input, inputPrice).add(cost(output, settings.chatOutputPrice()));
+			BigDecimal real = cost(input, price.input()).add(cost(output, price.output()));
 			budget.settle(hold, real);
 			budget.recordCall(input, output, real);
 		}
 		return response;
+	}
+
+	/** A model may only be used with its own price, or spending could not be limited. */
+	private static Price price(AssistantProperties settings, String model, boolean writes) {
+		Price price = settings.prices() == null ? null : settings.prices().get(model);
+		if (price == null || price.input() == null || price.input().signum() <= 0
+				|| price.output() == null || price.output().signum() < (writes ? 1 : 0)) {
+			throw new IllegalStateException("assistant.prices has no usable price for the model " + model + ".");
+		}
+		return price;
 	}
 
 	private static BigDecimal cost(long tokens, BigDecimal pricePerMillion) {

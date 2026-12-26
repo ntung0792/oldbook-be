@@ -46,8 +46,13 @@ public class BookService {
 		if (input.version() == null || input.version() != book.getVersion()) {
 			throw new ApiException(HttpStatus.CONFLICT, "Sách đã được sửa ở nơi khác. Vui lòng tải lại trang.");
 		}
+		String before = book.getContentHash();
 		book.edit(input, category(input.categoryId()));
-		return BookDetail.of(books.saveAndFlush(book));
+		BookDetail saved = BookDetail.of(books.saveAndFlush(book));
+		if (!before.equals(book.getContentHash())) {
+			books.forgetRefusals(id);
+		}
+		return saved;
 	}
 
 	public BookDetail changeStatus(long id, BookStatus status) {

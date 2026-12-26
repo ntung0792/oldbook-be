@@ -36,5 +36,6 @@ Then run `./update.sh`.
 | Switch the chatbot off | Set `ASSISTANT_ENABLED=false` in `.env`, then `docker compose up -d` |
 | Open to the public | Delete `private/private.caddy`, then `docker compose restart caddy` |
 | Logs | `docker compose logs --tail 100 backend` |
+| Site shows error 502 | `docker compose ps`, then the logs of `backend` and `web`. Caddy logs nothing about requests, because that would keep readers' addresses |
 
 Backups are made every night at 02:00 Vietnam time and kept 7 days on the server. If the server is lost, only copies you downloaded survive. A deleted book stays in backups for up to 7 days.

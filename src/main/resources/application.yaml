@@ -61,11 +61,12 @@ assistant:
   chat-model: ${ASSISTANT_CHAT_MODEL:gpt-6-luna}
   reasoning-effort: ${ASSISTANT_REASONING_EFFORT:low}
   monthly-limit-usd: ${ASSISTANT_MONTHLY_LIMIT_USD:10}
-  # USD per million tokens, read from OpenAI's model page on 2026-12-26. Change them together with the
-  # model: the monthly limit is only as good as these prices. Input uses the dearer cache-write price.
-  chat-input-price: 0.125
-  chat-output-price: 0.5
-  embedding-price: 0.02
+  # USD per million tokens, read from OpenAI's model page on 2026-12-26. The monthly limit is only as
+  # good as these prices, so a model without a price here stops the start. Input uses the dearer
+  # cache-write price.
+  prices:
+    "[gpt-6-luna]": { input: 0.125, output: 0.5 }
+    "[text-embedding-3-small]": { input: 0.02, output: 0 }
   timeout: 25s
   max-simultaneous-questions: 8
   # Cosine distance: smaller is closer. Books further away than this are not offered to the model.

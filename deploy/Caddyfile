@@ -1,3 +1,19 @@
+{
+	# Readers' requests are not logged: such entries carry the address, also inside error texts. The
+	# Privacy page promises that addresses are not kept. Certificate checks are logged without it.
+	log default {
+		exclude http.log http.handlers http.stdlib
+		format filter {
+			wrap json
+			fields {
+				remote delete
+				remote_addr delete
+				user_agent delete
+			}
+		}
+	}
+}
+
 {$SITE_ADDRESS} {
 	encode zstd gzip
 	request_body {

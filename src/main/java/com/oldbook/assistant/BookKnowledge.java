@@ -3,6 +3,7 @@ package com.oldbook.assistant;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 
 import com.oldbook.assistant.AssistantUnavailable.Reason;
@@ -35,6 +36,8 @@ class BookKnowledge {
 	private final JdbcTemplate jdbc;
 	private final TransactionTemplate transaction;
 	private final Clock clock;
+	private int failures;
+	private Instant pausedUntil = Instant.EPOCH;
 
 	BookKnowledge(OpenAi openAi, AssistantProperties settings, BookRepository books, JdbcTemplate jdbc,
 			TransactionTemplate transaction, Clock clock) {
@@ -54,7 +57,10 @@ class BookKnowledge {
 	}
 
 	/** Returns whether another batch is worth trying now. */
-	boolean refreshBatch() {
+	synchronized boolean refreshBatch() {
+		if (clock.instant().isBefore(pausedUntil)) {
+			return false;
+		}
 		List<Pending> batch = pending();
 		if (batch.isEmpty()) {
 			return false;
@@ -65,11 +71,17 @@ class BookKnowledge {
 		}
 		catch (AssistantUnavailable ex) {
 			if (ex.reason() == Reason.FAILED) {
+				pause();
+				log.warn("Books could not be prepared for the chatbot; trying again after {}", pausedUntil);
+			}
+			if (ex.reason() == Reason.REFUSED) {
+				failures = 0;
 				batch.forEach(this::retryLater);
-				log.warn("{} books could not be prepared for the chatbot; trying again later", batch.size());
+				log.warn("OpenAI refused the text of books {}; trying again later", batch.stream().map(Pending::id).toList());
 			}
 			return false;
 		}
+		failures = 0;
 		for (int i = 0; i < batch.size(); i++) {
 			// Changes nothing if the text was edited or the book deleted during the call.
 			jdbc.update("""
@@ -95,9 +107,16 @@ class BookKnowledge {
 		if (waiting.isEmpty()) {
 			return List.of();
 		}
-		// After two failures a book is tried alone, so that one bad text cannot hold up the others.
+		if (failures >= 2) { // a different book each time, in case one of them causes the failures
+			return load(List.of(waiting.get(failures % waiting.size()).id()));
+		}
+		// After two refusals a book is tried alone, so that one bad text cannot hold up the others.
 		int count = waiting.getFirst().attempts() >= 2 ? 1 : waiting.size();
 		List<Long> ids = waiting.stream().filter(w -> count == 1 || w.attempts() < 2).limit(count).map(Waiting::id).toList();
+		return load(ids);
+	}
+
+	private List<Pending> load(List<Long> ids) {
 		return transaction.execute(status -> books.findAllById(ids).stream().map(BookKnowledge::pending).toList());
 	}
 
@@ -106,16 +125,29 @@ class BookKnowledge {
 		return new Pending(book.getId(), book.getContentHash(), text.substring(0, Math.min(text.length(), LONGEST_TEXT)));
 	}
 
-	/** Waits 30 seconds, then up to 4 minutes, and an hour once it has failed many times. */
+	/**
+	 * The service did not work, which says nothing about the books. Everything waits, and after two
+	 * failures only one book is tried each time, so that a long outage uses little of the budget. Four
+	 * minutes at most, so that books are ready within 5 minutes once the service works again.
+	 */
+	private void pause() {
+		pausedUntil = clock.instant().plus(wait(failures++));
+	}
+
+	/** The service refused this text. Each try costs budget, so in the end it is tried only hourly. */
 	private void retryLater(Pending book) {
-		Integer attempts = jdbc.query("select embed_attempts from book where id = ?",
+		Integer refusals = jdbc.query("select embed_attempts from book where id = ?",
 				row -> row.next() ? row.getInt(1) : null, book.id());
-		if (attempts == null) {
+		if (refusals == null) {
 			return;
 		}
-		Duration wait = attempts >= 10 ? Duration.ofHours(1) : Duration.ofSeconds(Math.min(240, 30L << Math.min(attempts, 3)));
-		jdbc.update("update book set embed_attempts = embed_attempts + 1, embed_after = ? where id = ?",
-				Timestamp.from(clock.instant().plus(wait)), book.id());
+		// Changes nothing if the text was edited meanwhile: the new text has not been refused.
+		jdbc.update("update book set embed_attempts = embed_attempts + 1, embed_after = ? where id = ? and content_hash = ?",
+				Timestamp.from(clock.instant().plus(refusals >= 10 ? Duration.ofHours(1) : wait(refusals))), book.id(), book.hash());
+	}
+
+	private static Duration wait(int earlier) {
+		return Duration.ofSeconds(Math.min(240, 30L << Math.min(earlier, 3)));
 	}
 
 	static String literal(float[] vector) {
