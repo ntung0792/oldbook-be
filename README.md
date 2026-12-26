@@ -51,3 +51,17 @@ Move books to another category before deleting one. `position` sets the order.
 - **Monthly limit:** `AiBudget` adds the most a call can cost before the call, in one database update, so simultaneous requests cannot pass it. The prices in `application.yaml` must match the model.
 - **Real cost so far:** `select * from ai_usage order by day;`
 - **Tests:** `OpenAiStandIn` in the test sources replaces OpenAI and only compares words. It never ships.
+
+### Checking answer quality
+
+`quality/questions.json` in the test resources holds 20 questions with expected results about the sample books.
+
+```
+./mvnw spring-boot:test-run -Dspring-boot.run.arguments=quality-check
+```
+
+This uses the stand-in and only proves that the check itself runs. With `QUALITY_REAL=yes` and `OPENAI_API_KEY` set, it calls OpenAI and **costs money** (its own limit is USD 0.50). The report is written to `target/quality.md`.
+
+## Backup, server and launch
+
+See [deploy/DEPLOY.md](deploy/DEPLOY.md).

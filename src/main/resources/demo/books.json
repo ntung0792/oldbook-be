@@ -1,0 +1,314 @@
+[
+ {
+  "title": "Bố già",
+  "author": "Mario Puzo",
+  "categoryId": 2,
+  "priceVnd": 90000,
+  "description": "Gia đình mafia Corleone ở New York, quyền lực, lòng trung thành và sự trả thù. Tiểu thuyết tội phạm kinh điển, có cảnh bạo lực.",
+  "status": "SOLD"
+ },
+ {
+  "title": "Lão Hạc",
+  "author": "Nam Cao",
+  "categoryId": 1,
+  "priceVnd": 25000,
+  "description": "Lão nông nghèo bán con chó Vàng thân thiết để giữ mảnh vườn cho con trai. Truyện ngắn cảm động về lòng tự trọng.",
+  "status": "SOLD"
+ },
+ {
+  "title": "Bản nháp mẫu: sách chưa kiểm tra",
+  "author": null,
+  "categoryId": null,
+  "priceVnd": null,
+  "description": null,
+  "status": "DRAFT"
+ },
+ {
+  "title": "Súng, vi trùng và thép",
+  "author": "Jared Diamond",
+  "categoryId": 4,
+  "priceVnd": 140000,
+  "description": "Vì sao các xã hội phát triển khác nhau trên từng lục địa. Tác giả tìm câu trả lời ở địa lý, cây trồng, vật nuôi và dịch bệnh. Sách lịch sử và khoa học dày dặn.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Vũ trụ",
+  "author": "Carl Sagan",
+  "categoryId": 8,
+  "priceVnd": 110000,
+  "description": "Chuyến du hành qua các vì sao, hành tinh và lịch sử khoa học. Giàu cảm hứng, hợp với người mê thiên văn từ tuổi thiếu niên.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Lược sử thời gian",
+  "author": "Stephen Hawking",
+  "categoryId": 8,
+  "priceVnd": 74000,
+  "description": "Vụ nổ lớn, lỗ đen, bản chất của thời gian và vũ trụ được giải thích cho người không chuyên. Sách khoa học phổ thông nổi tiếng về vật lý và thiên văn.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Quốc gia khởi nghiệp",
+  "author": "Dan Senor và Saul Singer",
+  "categoryId": 7,
+  "priceVnd": 83000,
+  "description": "Vì sao đất nước Israel nhỏ bé có nhiều công ty khởi nghiệp công nghệ. Phân tích văn hóa, quân đội, nhập cư và chính sách, hợp với người quan tâm kinh doanh và đổi mới.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Cha giàu cha nghèo",
+  "author": "Robert T. Kiyosaki",
+  "categoryId": 7,
+  "priceVnd": 69000,
+  "description": "Hai người cha với hai cách nghĩ về tiền dạy tác giả phân biệt tài sản và tiêu sản. Sách nhập môn tài chính cá nhân cho người mới bắt đầu.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Dám bị ghét",
+  "author": "Kishimi Ichiro và Koga Fumitake",
+  "categoryId": 6,
+  "priceVnd": 66000,
+  "description": "Cuộc đối thoại giữa một triết gia và một chàng trai về tâm lý học Adler: thôi sống theo kỳ vọng của người khác để tự do hơn. Dễ đọc, hợp với người hay lo người khác nghĩ gì về mình.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "7 thói quen của người thành đạt",
+  "author": "Stephen R. Covey",
+  "categoryId": 6,
+  "priceVnd": 92000,
+  "description": "Bảy thói quen giúp sống chủ động, biết đặt mục tiêu, ưu tiên việc quan trọng và hợp tác. Phù hợp với người muốn quản lý thời gian và phát triển bản thân.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Đắc nhân tâm",
+  "author": "Dale Carnegie",
+  "categoryId": 6,
+  "priceVnd": 50000,
+  "description": "Những nguyên tắc giao tiếp và ứng xử: lắng nghe, khen chân thành, tránh chỉ trích. Sách kỹ năng kinh điển cho người muốn cải thiện quan hệ và thuyết phục người khác.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Đi tìm lẽ sống",
+  "author": "Viktor E. Frankl",
+  "categoryId": 5,
+  "priceVnd": 56000,
+  "description": "Bác sĩ tâm thần kể lại những năm trong trại tập trung và rút ra rằng con người chịu đựng được khi tìm thấy ý nghĩa. Ngắn, sâu sắc, an ủi cho người đang khó khăn.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Tư duy nhanh và chậm",
+  "author": "Daniel Kahneman",
+  "categoryId": 5,
+  "priceVnd": 125000,
+  "description": "Hai hệ thống suy nghĩ, một nhanh theo trực giác và một chậm theo lý trí, chi phối phán đoán của ta ra sao. Sách tâm lý học dày, nhiều ví dụ, hợp với người thích đào sâu.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Phi lý trí",
+  "author": "Dan Ariely",
+  "categoryId": 5,
+  "priceVnd": 79000,
+  "description": "Các thí nghiệm vui và bất ngờ cho thấy con người thường quyết định thiếu lý trí theo những cách đoán trước được: chuyện miễn phí, giá cả, sự trì hoãn. Tâm lý học hành vi viết dễ hiểu.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Sapiens: Lược sử loài người",
+  "author": "Yuval Noah Harari",
+  "categoryId": 4,
+  "priceVnd": 135000,
+  "description": "Hành trình của loài người từ thời hái lượm, qua cách mạng nông nghiệp, đến khoa học hiện đại. Lối kể cuốn hút, đặt nhiều câu hỏi về lịch sử và tương lai.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Việt Nam phong tục",
+  "author": "Phan Kế Bính",
+  "categoryId": 4,
+  "priceVnd": 78000,
+  "description": "Khảo cứu đầu thế kỷ 20 về phong tục trong gia đình, làng xã và xã hội Việt Nam: cưới hỏi, ma chay, hội hè, tín ngưỡng. Hữu ích cho người tìm hiểu văn hóa truyền thống.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Việt Nam sử lược",
+  "author": "Trần Trọng Kim",
+  "categoryId": 4,
+  "priceVnd": 120000,
+  "description": "Bộ thông sử Việt Nam viết bằng chữ quốc ngữ, từ thời thượng cổ đến thời Pháp thuộc. Trình bày rõ ràng theo triều đại, là điểm khởi đầu quen thuộc cho người tìm hiểu lịch sử nước nhà.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Totto-chan bên cửa sổ",
+  "author": "Kuroyanagi Tetsuko",
+  "categoryId": 3,
+  "priceVnd": 62000,
+  "description": "Cô bé hiếu động bị đuổi khỏi trường cũ và tìm thấy ngôi trường toa tàu của thầy hiệu trưởng Kobayashi. Hồi ức ấm áp về giáo dục tôn trọng trẻ em, cha mẹ và giáo viên đều nên đọc.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Những tấm lòng cao cả",
+  "author": "Edmondo De Amicis",
+  "categoryId": 3,
+  "priceVnd": 49000,
+  "description": "Nhật ký một năm học của cậu bé Enrico ở nước Ý, với thầy cô, bạn bè và những câu chuyện về lòng tốt. Nhẹ nhàng, giáo dục nhân cách, hợp đọc cùng con.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Không gia đình",
+  "author": "Hector Malot",
+  "categoryId": 3,
+  "priceVnd": 85000,
+  "description": "Cậu bé Rémi bị bỏ rơi theo gánh xiếc rong của cụ Vitalis đi khắp nước Pháp cùng chú chó và con khỉ. Câu chuyện cảm động về nghị lực, lòng nhân hậu và hành trình tìm lại gia đình.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Hai vạn dặm dưới đáy biển",
+  "author": "Jules Verne",
+  "categoryId": 2,
+  "priceVnd": 70000,
+  "description": "Giáo sư Aronnax bị đưa lên tàu ngầm Nautilus của thuyền trưởng Nemo bí ẩn và khám phá đại dương. Phiêu lưu và khoa học viễn tưởng cổ điển, hợp cho thiếu niên thích khám phá.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Sherlock Holmes: Tuyển tập truyện ngắn",
+  "author": "Arthur Conan Doyle",
+  "categoryId": 2,
+  "priceVnd": 88000,
+  "description": "Những vụ án nổi tiếng của thám tử Sherlock Holmes và bác sĩ Watson ở London. Suy luận sắc bén, mỗi truyện một bí ẩn, dễ đọc từng phần.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Án mạng trên chuyến tàu tốc hành phương Đông",
+  "author": "Agatha Christie",
+  "categoryId": 2,
+  "priceVnd": 75000,
+  "description": "Thám tử Hercule Poirot điều tra một vụ giết người trên con tàu mắc kẹt giữa bão tuyết, nơi hành khách nào cũng có điều che giấu. Truyện trinh thám cổ điển với cái kết bất ngờ.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Rừng Na Uy",
+  "author": "Haruki Murakami",
+  "categoryId": 2,
+  "priceVnd": 98000,
+  "description": "Toru Watanabe nhớ lại những năm đại học ở Tokyo thập niên 1960, giữa hai người con gái và những mất mát. Tiểu thuyết tình yêu cô đơn, trầm buồn, có nội dung người lớn.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Nhà giả kim",
+  "author": "Paulo Coelho",
+  "categoryId": 2,
+  "priceVnd": 65000,
+  "description": "Chàng chăn cừu Santiago bỏ quê đi tìm kho báu gần Kim Tự Tháp Ai Cập và học cách lắng nghe trái tim mình. Truyện ngụ ngôn nhẹ nhàng về theo đuổi ước mơ.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Ông già và biển cả",
+  "author": "Ernest Hemingway",
+  "categoryId": 2,
+  "priceVnd": 38000,
+  "description": "Ông lão đánh cá Cuba một mình vật lộn nhiều ngày với con cá kiếm khổng lồ ngoài khơi. Truyện vừa cô đọng về lòng kiên trì và phẩm giá con người trước thiên nhiên.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Hoàng tử bé",
+  "author": "Antoine de Saint-Exupéry",
+  "categoryId": 2,
+  "priceVnd": 42000,
+  "description": "Viên phi công rơi xuống sa mạc gặp một cậu bé đến từ hành tinh nhỏ có một bông hồng. Câu chuyện ngắn, nhiều hình ảnh, nói về tình bạn, sự gắn bó và cách nhìn bằng trái tim. Hợp cho cả trẻ em và người lớn.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Vang bóng một thời",
+  "author": "Nguyễn Tuân",
+  "categoryId": 1,
+  "priceVnd": 46000,
+  "description": "Những truyện ngắn về thú chơi và nếp sống xưa: uống trà, viết chữ, thả thơ. Văn chương tinh tế, hoài cổ, hợp với người yêu văn hóa truyền thống.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Truyện Kiều",
+  "author": "Nguyễn Du",
+  "categoryId": 1,
+  "priceVnd": 50000,
+  "description": "Truyện thơ lục bát kể cuộc đời mười lăm năm chìm nổi của Thúy Kiều. Tác phẩm kinh điển về thân phận, tình yêu và chữ hiếu, bản có chú giải từ cổ.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Nỗi buồn chiến tranh",
+  "author": "Bảo Ninh",
+  "categoryId": 1,
+  "priceVnd": 72000,
+  "description": "Người lính trở về mang theo ký ức không yên về đồng đội và mối tình đã mất. Tiểu thuyết giàu nội tâm về hậu quả tinh thần của chiến tranh. Nặng nề, không dành cho thiếu nhi.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Mắt biếc",
+  "author": "Nguyễn Nhật Ánh",
+  "categoryId": 1,
+  "priceVnd": 58000,
+  "description": "Mối tình đơn phương kéo dài nhiều năm của Ngạn dành cho cô bạn Hà Lan có đôi mắt biếc, từ làng Đo Đo ra thành phố. Lãng mạn và man mác buồn.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Tôi thấy hoa vàng trên cỏ xanh",
+  "author": "Nguyễn Nhật Ánh",
+  "categoryId": 1,
+  "priceVnd": 68000,
+  "description": "Hai anh em Thiều và Tường lớn lên ở một làng quê nghèo miền Trung, với những ghen tuông, rung động đầu đời và tình anh em. Truyện trong trẻo, buồn nhẹ, đậm chất tuổi thơ ở quê.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Cho tôi xin một vé đi tuổi thơ",
+  "author": "Nguyễn Nhật Ánh",
+  "categoryId": 1,
+  "priceVnd": 52000,
+  "description": "Một người lớn kể lại năm mình tám tuổi: những trò nghịch, những luật chơi tự đặt và cách trẻ con nhìn thế giới người lớn. Giọng văn dí dỏm, nhẹ nhàng, dành cho ai muốn nhớ lại tuổi nhỏ.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Tuổi thơ dữ dội",
+  "author": "Phùng Quán",
+  "categoryId": 3,
+  "priceVnd": 95000,
+  "description": "Những cậu bé liên lạc mười ba, mười bốn tuổi trong chiến khu Thừa Thiên. Câu chuyện vừa tinh nghịch vừa xúc động về tình bạn, lòng dũng cảm và mất mát trong chiến tranh.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Đất rừng phương Nam",
+  "author": "Đoàn Giỏi",
+  "categoryId": 3,
+  "priceVnd": 60000,
+  "description": "Cậu bé An lạc gia đình giữa thời chiến, lưu lạc qua sông nước, rừng tràm miền Tây Nam Bộ và được những con người hào sảng cưu mang. Phiêu lưu, thiên nhiên hoang dã và tình người, hợp cho thiếu niên lẫn người lớn.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Dế Mèn phiêu lưu ký",
+  "author": "Tô Hoài",
+  "categoryId": 3,
+  "priceVnd": 45000,
+  "description": "Chú dế trẻ kiêu căng rời hang đi khắp nơi, gặp bạn tốt, gặp hiểm nguy và học được bài học về lòng dũng cảm và tình bạn. Truyện phiêu lưu đồng thoại dễ đọc, hợp với trẻ từ 7 tuổi.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Chí Phèo và truyện ngắn chọn lọc",
+  "author": "Nam Cao",
+  "categoryId": 1,
+  "priceVnd": 48000,
+  "description": "Tập truyện ngắn hiện thực về người nông dân và trí thức nghèo. Chí Phèo, Lão Hạc, Đời thừa: những phận người bị đẩy đến đường cùng mà vẫn khao khát được làm người lương thiện.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Tắt đèn",
+  "author": "Ngô Tất Tố",
+  "categoryId": 1,
+  "priceVnd": 40000,
+  "description": "Chuyện chị Dậu những ngày sưu thuế ngặt nghèo ở làng quê Bắc Bộ trước năm 1945. Một bức tranh hiện thực về cái đói, sự áp bức và sức chịu đựng của người phụ nữ nông dân.",
+  "status": "AVAILABLE"
+ },
+ {
+  "title": "Số đỏ",
+  "author": "Vũ Trọng Phụng",
+  "categoryId": 1,
+  "priceVnd": 55000,
+  "description": "Tiểu thuyết trào phúng về Xuân Tóc Đỏ, gã nhặt bóng sân quần vợt nhờ may mắn và sự lố lăng của giới thượng lưu Hà Nội thời Pháp thuộc mà leo lên thành người nổi tiếng. Tiếng cười chua cay về thói học đòi và đạo đức giả.",
+  "status": "AVAILABLE"
+ }
+]

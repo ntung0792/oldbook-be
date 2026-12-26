@@ -36,6 +36,10 @@ server:
         http-only: true
         same-site: lax
 
+demo:
+  # Fills a brand-new catalogue with sample books. Never touches one that has ever held a book.
+  books: ${DEMO_MODE:false}
+
 photos:
   dir: ${PHOTOS_DIR:./data/photos}
 

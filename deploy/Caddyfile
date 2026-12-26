@@ -9,6 +9,9 @@
 		Referrer-Policy strict-origin-when-cross-origin
 		-Server
 	}
+	# Until launch, private.caddy asks every visitor for a password. See DEPLOY.md.
+	import /etc/caddy/private/*.caddy
+
 	@public not host localhost
 	header @public Strict-Transport-Security "max-age=31536000"
 
