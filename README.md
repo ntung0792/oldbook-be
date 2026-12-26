@@ -60,7 +60,7 @@ Move books to another category before deleting one. `position` sets the order.
 ./mvnw spring-boot:test-run -Dspring-boot.run.arguments=quality-check
 ```
 
-This uses the stand-in and only proves that the check itself runs. With `QUALITY_REAL=yes` and `OPENAI_API_KEY` set, it calls OpenAI and **costs money** (its own limit is USD 0.50). The report is written to `target/quality.md`.
+This uses the stand-in and only proves that the check itself runs; its score says nothing about the quality of real answers. Real calls need the Product Owner's approval first. With `QUALITY_REAL=yes` and `OPENAI_API_KEY` set, it calls OpenAI and **costs money** (its own limit is USD 0.50). The report is written to `target/quality.md`.
 
 ## Backup, server and launch
 
