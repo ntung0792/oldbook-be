@@ -1,0 +1,68 @@
+# The whole site: used on a laptop and on the server. Settings are in .env.
+name: oldbook
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  db:
+    <<: *common
+    image: pgvector/pgvector:1.0.0-pg18
+    environment:
+      POSTGRES_DB: oldbook
+      POSTGRES_USER: oldbook
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in deploy/.env}
+    volumes: [db:/var/lib/postgresql]
+    healthcheck:
+      test: pg_isready -U oldbook -d oldbook
+      interval: 5s
+      retries: 20
+
+  backend:
+    <<: *common
+    build: ..
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/oldbook
+      DB_PASSWORD:
+    volumes: [photos:/data/photos]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: curl -fs http://localhost:8080/actuator/health
+      interval: 5s
+      retries: 30
+
+  web:
+    <<: *common
+    build: ../../oldbook-fe
+    environment:
+      BACKEND_URL: http://backend:8080
+      DEMO_MODE: ${DEMO_MODE:-true}
+    depends_on:
+      backend: { condition: service_healthy }
+    healthcheck:
+      test: wget -qO /dev/null http://127.0.0.1:3000/icon.svg
+      interval: 5s
+      retries: 20
+
+  caddy:
+    <<: *common
+    image: caddy:2-alpine
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    # Local use listens on this computer only. The server sets BIND_ADDRESS=0.0.0.0.
+    ports:
+      - ${BIND_ADDRESS:-127.0.0.1}:80:80
+      - ${BIND_ADDRESS:-127.0.0.1}:443:443
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on:
+      web: { condition: service_healthy }
+
+volumes:
+  db:
+  photos:
+  caddy:

@@ -1,0 +1,18 @@
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	request_body {
+		max_size 12MB
+	}
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	@public not host localhost
+	header @public Strict-Transport-Security "max-age=31536000"
+
+	@backend path /api/* /photos/*
+	reverse_proxy @backend backend:8080
+	reverse_proxy web:3000
+}

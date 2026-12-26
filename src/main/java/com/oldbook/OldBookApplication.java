@@ -2,6 +2,7 @@ package com.oldbook;
 
 import java.util.TimeZone;
 
+import com.oldbook.common.RequiredSettings;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
@@ -14,6 +15,8 @@ public class OldBookApplication {
 	}
 
 	public static void main(String[] args) {
-		SpringApplication.run(OldBookApplication.class, args);
+		SpringApplication application = new SpringApplication(OldBookApplication.class);
+		application.addListeners(new RequiredSettings());
+		application.run(args);
 	}
 }

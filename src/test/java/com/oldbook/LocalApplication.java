@@ -6,6 +6,7 @@ import org.springframework.boot.SpringApplication;
 public class LocalApplication {
 
 	public static void main(String[] args) {
+		System.setProperty("DB_PASSWORD", "provided-by-testcontainers");
 		SpringApplication.from(OldBookApplication::main).with(TestcontainersConfiguration.class).run(args);
 	}
 }

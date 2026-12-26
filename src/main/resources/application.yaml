@@ -14,6 +14,8 @@ spring:
     locale-resolver: fixed
 
 server:
+  # Caddy passes on the reader's address; only private-network proxies are trusted.
+  forward-headers-strategy: native
   shutdown: graceful
 
 management:
