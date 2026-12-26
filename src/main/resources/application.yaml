@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: oldbook
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/oldbook}
+    username: ${DB_USER:oldbook}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  web:
+    locale: vi
+    locale-resolver: fixed
+
+server:
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
