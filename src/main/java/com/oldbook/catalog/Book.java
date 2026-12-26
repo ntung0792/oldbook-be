@@ -1,7 +1,11 @@
 package com.oldbook.catalog;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 
 import com.oldbook.common.ApiException;
@@ -41,6 +45,7 @@ public class Book {
 	private Instant listedAt;
 	private String cover;
 	private String searchText;
+	private String contentHash;
 	private Instant createdAt;
 	private Instant updatedAt;
 	@Version
@@ -58,8 +63,36 @@ public class Book {
 		this.isbn = input.isbn();
 		this.searchText = (VietnameseText.plain(title) + " " + VietnameseText.plain(author) + " "
 				+ (isbn == null ? "" : isbn.toLowerCase())).strip();
+		this.contentHash = sha256(knowledge());
 		if (status != BookStatus.DRAFT) {
 			requireComplete();
+		}
+	}
+
+	/** The text the chatbot searches by meaning. Price and state are left out because they are read live. */
+	public String knowledge() {
+		StringBuilder text = new StringBuilder(title);
+		line(text, "Tác giả", author);
+		line(text, "Thể loại", category == null ? null : category.getName());
+		line(text, "Nhà xuất bản", publisher);
+		line(text, "Năm", publicationYear);
+		line(text, "Ngôn ngữ", language);
+		line(text, "Mô tả", description);
+		return text.toString();
+	}
+
+	private static void line(StringBuilder text, String name, Object value) {
+		if (value != null) {
+			text.append('\n').append(name).append(": ").append(value);
+		}
+	}
+
+	private static String sha256(String text) {
+		try {
+			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+		}
+		catch (NoSuchAlgorithmException ex) {
+			throw new IllegalStateException(ex);
 		}
 	}
 
@@ -157,6 +190,10 @@ public class Book {
 
 	public BookStatus getStatus() {
 		return status;
+	}
+
+	public String getContentHash() {
+		return contentHash;
 	}
 
 	public Instant getListedAt() {

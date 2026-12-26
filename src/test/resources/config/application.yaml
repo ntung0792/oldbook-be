@@ -5,3 +5,11 @@ admin:
 
 photos:
   dir: ./target/test-photos
+
+# OpenAI is replaced by OpenAiStandIn, which compares words and so needs a wider distance.
+assistant:
+  enabled: true
+  api-key: sk-test-not-a-real-key
+  timeout: 1s
+  max-distance: 0.93
+  sync-interval: 1h

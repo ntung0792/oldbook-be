@@ -87,7 +87,7 @@ public class BookSearch {
 	}
 
 	/** Letters and digits only, so no word can contain a wildcard. */
-	static List<String> words(String query) {
+	public static List<String> words(String query) {
 		String plain = ISBN.matcher(query).matches()
 				? query.replaceAll("[\\s-]", "").toLowerCase()
 				: VietnameseText.plain(query);

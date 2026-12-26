@@ -10,7 +10,7 @@ Needs JDK 21 (`JAVA_HOME`) and Docker.
 
 | Command | What it does |
 |---|---|
-| `./mvnw spring-boot:test-run` | Starts the API on http://localhost:8080 with a throw-away database |
+| `./mvnw spring-boot:test-run` | Starts the API on http://localhost:8080 with a throw-away database and a stand-in for OpenAI |
 | `./mvnw verify` | Builds and runs all tests against a real PostgreSQL |
 
 ## Run everything together
@@ -43,3 +43,11 @@ Move books to another category before deleting one. `position` sets the order.
 ## Local account
 
 `spring-boot:test-run` and the tests use `admin` / `mat-khau-thu`. It exists only there. The server account comes from `deploy/.env`.
+
+## Chatbot
+
+`assistant` holds the whole flow: understand the question, search available books by meaning (pgvector) and by title or author, let the model choose, check the choice against the database. It is off until `ASSISTANT_ENABLED=true` and `OPENAI_API_KEY` are set; `false` is the off switch.
+
+- **Monthly limit:** `AiBudget` adds the most a call can cost before the call, in one database update, so simultaneous requests cannot pass it. The prices in `application.yaml` must match the model.
+- **Real cost so far:** `select * from ai_usage order by day;`
+- **Tests:** `OpenAiStandIn` in the test sources replaces OpenAI and only compares words. It never ships.

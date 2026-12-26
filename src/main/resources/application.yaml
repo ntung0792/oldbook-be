@@ -48,3 +48,24 @@ management:
     web:
       exposure:
         include: health
+
+assistant:
+  enabled: ${ASSISTANT_ENABLED:false}
+  api-key: ${OPENAI_API_KEY:}
+  base-url: https://api.openai.com/v1
+  embedding-model: text-embedding-3-small
+  chat-model: ${ASSISTANT_CHAT_MODEL:gpt-6-luna}
+  reasoning-effort: ${ASSISTANT_REASONING_EFFORT:low}
+  monthly-limit-usd: ${ASSISTANT_MONTHLY_LIMIT_USD:10}
+  # USD per million tokens, read from OpenAI's model page on 2026-12-26. Change them together with the
+  # model: the monthly limit is only as good as these prices. Input uses the dearer cache-write price.
+  chat-input-price: 0.125
+  chat-output-price: 0.5
+  embedding-price: 0.02
+  timeout: 25s
+  max-simultaneous-questions: 8
+  # Cosine distance: smaller is closer. Books further away than this are not offered to the model.
+  max-distance: 0.75
+  questions-per-session: 20
+  questions-per-minute: 5
+  questions-per-day: 40
