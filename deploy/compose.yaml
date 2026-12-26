@@ -26,6 +26,8 @@ services:
     environment:
       DB_URL: jdbc:postgresql://db:5432/oldbook
       DB_PASSWORD:
+      ADMIN_USERNAME:
+      ADMIN_PASSWORD_HASH:
     volumes: [photos:/data/photos]
     depends_on:
       db: { condition: service_healthy }
@@ -40,6 +42,10 @@ services:
     environment:
       BACKEND_URL: http://backend:8080
       DEMO_MODE: ${DEMO_MODE:-true}
+      CONTACT_PHONE:
+      CONTACT_ZALO:
+      CONTACT_MESSENGER:
+      CONTACT_EMAIL:
     depends_on:
       backend: { condition: service_healthy }
     healthcheck:

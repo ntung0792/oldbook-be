@@ -8,7 +8,7 @@ import org.springframework.context.ApplicationListener;
 /** Stops the start-up and names the setting when a secret is missing. */
 public class RequiredSettings implements ApplicationListener<ApplicationEnvironmentPreparedEvent> {
 
-	public static final List<String> NAMES = List.of("DB_PASSWORD");
+	public static final List<String> NAMES = List.of("DB_PASSWORD", "ADMIN_USERNAME", "ADMIN_PASSWORD_HASH");
 
 	@Override
 	public void onApplicationEvent(ApplicationEnvironmentPreparedEvent event) {

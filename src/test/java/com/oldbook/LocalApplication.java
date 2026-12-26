@@ -7,6 +7,9 @@ public class LocalApplication {
 
 	public static void main(String[] args) {
 		System.setProperty("DB_PASSWORD", "provided-by-testcontainers");
+		// Same local-only account as the tests: admin / mat-khau-thu
+		System.setProperty("ADMIN_USERNAME", "admin");
+		System.setProperty("ADMIN_PASSWORD_HASH", "$2a$05$jwYHK3e7eicRnhz/X3YK/upZVs6j0bnbsBNdTACdvP4taMTd.qVJW");
 		SpringApplication.from(OldBookApplication::main).with(TestcontainersConfiguration.class).run(args);
 	}
 }

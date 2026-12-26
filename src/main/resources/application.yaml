@@ -9,6 +9,13 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
   web:
     locale: vi
     locale-resolver: fixed
@@ -17,6 +24,24 @@ server:
   # Caddy passes on the reader's address; only private-network proxies are trusted.
   forward-headers-strategy: native
   shutdown: graceful
+  tomcat:
+    # Read a too-large upload to its end, so that the browser gets the error message.
+    max-swallow-size: 30MB
+  servlet:
+    session:
+      timeout: 8h
+      tracking-modes: cookie
+      cookie:
+        # Also "Secure" whenever the visitor uses HTTPS.
+        http-only: true
+        same-site: lax
+
+photos:
+  dir: ${PHOTOS_DIR:./data/photos}
+
+admin:
+  username: ${ADMIN_USERNAME:}
+  password-hash: ${ADMIN_PASSWORD_HASH:}
 
 management:
   endpoints:

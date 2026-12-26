@@ -1,0 +1,7 @@
+# Test-only account: admin / mat-khau-thu
+admin:
+  username: admin
+  password-hash: "$2a$05$jwYHK3e7eicRnhz/X3YK/upZVs6j0bnbsBNdTACdvP4taMTd.qVJW"
+
+photos:
+  dir: ./target/test-photos
