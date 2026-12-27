@@ -15,7 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class AttemptLimiter {
 
 	public enum Kind {
-		SIGN_IN, ORDER
+		SIGN_IN, LOOKUP, ORDER
 	}
 
 	private static final int MAX_ORDERS_PER_HOUR = 5;

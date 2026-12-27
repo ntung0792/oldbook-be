@@ -111,8 +111,28 @@ class Order {
 		return code;
 	}
 
+	OrderStatus getStatus() {
+		return status;
+	}
+
+	PaymentStatus getPaymentStatus() {
+		return paymentStatus;
+	}
+
 	PaymentMethod getPaymentMethod() {
 		return paymentMethod;
+	}
+
+	String getRecipientName() {
+		return recipientName;
+	}
+
+	String getPhone() {
+		return phone;
+	}
+
+	String getProvince() {
+		return province;
 	}
 
 	int getDeliveryFee() {

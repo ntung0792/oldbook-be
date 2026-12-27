@@ -16,8 +16,25 @@ public final class Text {
 	 * characters. Returns null when nothing is left.
 	 */
 	public static String clean(String text) {
-		String cleaned = text == null ? "" : text.replace(ZERO, "").strip();
+		String cleaned = text == null ? "" : strip(text.replace(ZERO, ""));
 		return cleaned.isEmpty() ? null : Normalizer.normalize(cleaned, Normalizer.Form.NFC);
+	}
+
+	/** Unlike String.strip, also removes the special spaces in text that was copied from a website. */
+	private static String strip(String text) {
+		int start = 0;
+		int end = text.length();
+		while (start < end && isSpace(text.charAt(start))) {
+			start++;
+		}
+		while (start < end && isSpace(text.charAt(end - 1))) {
+			end--;
+		}
+		return text.substring(start, end);
+	}
+
+	private static boolean isSpace(char character) {
+		return Character.isWhitespace(character) || Character.isSpaceChar(character);
 	}
 
 	/** "Nguyễn  Nhật Ánh" becomes "nguyen nhat anh". */
