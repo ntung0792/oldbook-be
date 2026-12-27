@@ -16,6 +16,11 @@ spring:
     properties:
       hibernate.jdbc.time_zone: UTC
 
+  jackson:
+    deserialization:
+      # Amounts and quantities are whole numbers. Without this, 1.9 would silently become 1.
+      accept-float-as-int: false
+
   session:
     timeout: 12h
     jdbc:

@@ -1,0 +1,65 @@
+package com.oldbook.store;
+
+import java.util.List;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api")
+class StoreController {
+
+	/** What every visitor may know. NotNull tells the API description which values are always present. */
+	record PublicStore(@NotNull StoreMode mode, @NotNull String name, String phone, String email, Integer deliveryFee,
+			@NotNull Boolean checkoutOpen, @NotNull List<PaymentMethod> paymentMethods) {
+	}
+
+	record OwnerSettings(@NotNull StoreMode mode, @NotNull String name, String phone, String email,
+			Integer deliveryFee, @NotNull BankDetails bank) {
+	}
+
+	record SettingsInput(
+			@NotBlank @Size(max = 100) String name,
+			@NotBlank @Pattern(regexp = "\\s*(\\+?[0-9][0-9 .-]{6,18}[0-9])?\\s*") String phone,
+			@Email @Size(max = 254) String email,
+			@Min(0) @Max(10_000_000) Integer deliveryFee,
+			@Valid BankDetails bank) {
+	}
+
+	private final StoreService store;
+
+	StoreController(StoreService store) {
+		this.store = store;
+	}
+
+	@GetMapping("/store")
+	PublicStore publicStore() {
+		StoreSettings settings = store.settings();
+		return new PublicStore(settings.mode(), settings.name(), settings.phone(), settings.email(),
+				settings.deliveryFee(), settings.isCheckoutOpen(), settings.paymentMethods());
+	}
+
+	@GetMapping("/admin/settings")
+	OwnerSettings settings() {
+		StoreSettings settings = store.settings();
+		return new OwnerSettings(settings.mode(), settings.name(), settings.phone(), settings.email(),
+				settings.deliveryFee(), settings.bank());
+	}
+
+	@PutMapping("/admin/settings")
+	OwnerSettings save(@Valid @RequestBody SettingsInput input) {
+		store.save(input.name(), input.phone(), input.email(), input.deliveryFee(), input.bank());
+		return settings();
+	}
+}
