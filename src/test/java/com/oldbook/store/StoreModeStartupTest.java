@@ -60,6 +60,7 @@ class StoreModeStartupTest {
 		return SpringApplication.run(OldBookApplication.class,
 				"--STORE_MODE=" + mode,
 				"--VISITOR_KEY=test-key-test-key-test-key-test-key",
+				"--PHOTO_DIR=target/test-photos",
 				"--DB_URL=" + databaseUrl,
 				"--DB_USERNAME=" + postgres.getUsername(),
 				"--DB_PASSWORD=" + postgres.getPassword(),

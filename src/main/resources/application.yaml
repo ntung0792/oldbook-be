@@ -21,14 +21,24 @@ spring:
     jdbc:
       initialize-schema: never
 
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+
 store:
   mode: ${STORE_MODE:}
 
 visitor:
   key: ${VISITOR_KEY:}
 
+photos:
+  directory: ${PHOTO_DIR:}
+
 server:
   shutdown: graceful
+  # Reads the rest of a photo that is too large, so the browser gets the error instead of a broken connection.
+  tomcat.max-swallow-size: 50MB
   # Takes the visitor's address from the web server in front. Tomcat trusts this header only from private addresses.
   forward-headers-strategy: native
 
