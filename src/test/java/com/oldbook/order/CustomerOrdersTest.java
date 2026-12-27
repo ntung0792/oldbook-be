@@ -40,6 +40,8 @@ class CustomerOrdersTest extends OrderTestBase {
 
 	@BeforeEach
 	void addCustomers() throws Exception {
+		// Other tests that use the same database can leave customers behind.
+		deleteCustomers();
 		customer = register("0900000123");
 		other = register("0900000456");
 		jdbc.sql("DELETE FROM attempt").update();
