@@ -1,0 +1,9 @@
+# For development only. It matches compose.yaml.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:${DB_PORT:5432}/oldbook
+    username: oldbook
+    password: local-only
+
+store:
+  mode: ${STORE_MODE:demo}
