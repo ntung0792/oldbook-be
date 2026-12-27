@@ -65,6 +65,11 @@ public class Book {
 		quantity -= copies;
 	}
 
+	/** Puts copies from a cancelled order back in stock. The caller has locked the book. */
+	public void release(int copies) {
+		quantity += copies;
+	}
+
 	public Long getId() {
 		return id;
 	}

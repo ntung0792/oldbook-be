@@ -1,11 +1,13 @@
 package com.oldbook.order;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import com.oldbook.common.ApiException;
 import com.oldbook.order.OrderEvent.Type;
 import com.oldbook.store.PaymentMethod;
 import jakarta.persistence.CascadeType;
@@ -21,14 +23,21 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import org.springframework.http.HttpStatus;
 
 @Entity
 @Table(name = "orders")
 class Order {
 
+	private static final Duration TRANSFER_TIME = Duration.ofHours(48);
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
+
+	@Version
+	private int version;
 
 	private String code;
 
@@ -52,6 +61,8 @@ class Order {
 	private String street;
 
 	private String deliveryNote;
+
+	private String ownerNote;
 
 	private int deliveryFee;
 
@@ -92,9 +103,71 @@ class Order {
 		this.total = getSubtotal() + deliveryFee;
 		this.idempotencyKey = input.idempotencyKey();
 		this.browserHash = browserHash;
-		// PostgreSQL stores microseconds.
-		this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+		this.createdAt = now();
 		this.events.add(new OrderEvent(Type.PLACED, createdAt));
+	}
+
+	/** Moves the order one step forward, or cancels it. Every other change of status is refused. */
+	void changeStatus(OrderStatus next) {
+		boolean allowed = switch (next) {
+			case NEW -> false;
+			case CONFIRMED -> status == OrderStatus.NEW;
+			case SHIPPED -> status == OrderStatus.CONFIRMED;
+			case COMPLETED -> status == OrderStatus.SHIPPED;
+			case CANCELLED -> !isFinal();
+		};
+		if (!allowed) {
+			throw changeNotAllowed();
+		}
+		boolean needsPayment = next == OrderStatus.COMPLETED
+				|| next == OrderStatus.CONFIRMED && paymentMethod == PaymentMethod.BANK_TRANSFER;
+		if (needsPayment && paymentStatus == PaymentStatus.UNPAID) {
+			throw new ApiException(HttpStatus.CONFLICT, "PAYMENT_REQUIRED");
+		}
+		status = next;
+		events.add(new OrderEvent(Type.valueOf(next.name()), now()));
+	}
+
+	/** Marks the order as paid, or takes that back. A bank transfer can be taken back only while the order is new. */
+	void changePayment(PaymentStatus next) {
+		boolean tooLateToUndo = next == PaymentStatus.UNPAID && paymentMethod == PaymentMethod.BANK_TRANSFER
+				&& status != OrderStatus.NEW;
+		if (next == paymentStatus || isFinal() || tooLateToUndo) {
+			throw changeNotAllowed();
+		}
+		paymentStatus = next;
+		events.add(new OrderEvent(next == PaymentStatus.PAID ? Type.PAID : Type.UNPAID, now()));
+	}
+
+	/** Possible until the order is shipped. */
+	void correctDelivery(DeliveryInput input) {
+		if (status != OrderStatus.NEW && status != OrderStatus.CONFIRMED) {
+			throw changeNotAllowed();
+		}
+		recipientName = input.recipientName();
+		phone = input.phone();
+		province = input.province().displayName();
+		ward = input.ward();
+		street = input.street();
+		deliveryNote = input.deliveryNote();
+	}
+
+	/** Only the owner sees this note. It can be changed at any time. */
+	void setOwnerNote(String ownerNote) {
+		this.ownerNote = ownerNote;
+	}
+
+	private boolean isFinal() {
+		return status == OrderStatus.COMPLETED || status == OrderStatus.CANCELLED;
+	}
+
+	private static ApiException changeNotAllowed() {
+		return new ApiException(HttpStatus.CONFLICT, "CHANGE_NOT_ALLOWED");
+	}
+
+	/** PostgreSQL stores microseconds. */
+	private static Instant now() {
+		return Instant.now().truncatedTo(ChronoUnit.MICROS);
 	}
 
 	/** An unpaid transfer that the store still waits for. */
@@ -103,8 +176,16 @@ class Order {
 				&& status == OrderStatus.NEW;
 	}
 
+	boolean isTransferOverdue() {
+		return awaitsTransfer() && createdAt.isBefore(Instant.now().minus(TRANSFER_TIME));
+	}
+
 	int getSubtotal() {
 		return items.stream().mapToInt(item -> item.price() * item.quantity()).sum();
+	}
+
+	int getVersion() {
+		return version;
 	}
 
 	String getCode() {
@@ -135,6 +216,22 @@ class Order {
 		return province;
 	}
 
+	String getWard() {
+		return ward;
+	}
+
+	String getStreet() {
+		return street;
+	}
+
+	String getDeliveryNote() {
+		return deliveryNote;
+	}
+
+	String getOwnerNote() {
+		return ownerNote;
+	}
+
 	int getDeliveryFee() {
 		return deliveryFee;
 	}
@@ -153,5 +250,10 @@ class Order {
 
 	List<OrderItem> getItems() {
 		return items;
+	}
+
+	/** Oldest first. */
+	List<OrderEvent> getEvents() {
+		return events;
 	}
 }
