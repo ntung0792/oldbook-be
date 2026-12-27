@@ -13,6 +13,7 @@ import com.oldbook.catalog.CatalogueService;
 import com.oldbook.common.ApiError;
 import com.oldbook.common.ApiException;
 import com.oldbook.common.AttemptLimiter;
+import com.oldbook.customer.CustomerService;
 import com.oldbook.store.StoreService;
 import com.oldbook.store.StoreSettings;
 import org.springframework.http.HttpStatus;
@@ -34,17 +35,27 @@ class OrderService {
 	private final BookRepository books;
 	private final StoreService store;
 	private final AttemptLimiter limiter;
+	private final CustomerService customers;
 
-	OrderService(OrderRepository orders, BookRepository books, StoreService store, AttemptLimiter limiter) {
+	OrderService(OrderRepository orders, BookRepository books, StoreService store, AttemptLimiter limiter,
+			CustomerService customers) {
 		this.orders = orders;
 		this.books = books;
 		this.store = store;
 		this.limiter = limiter;
+		this.customers = customers;
 	}
 
-	/** Saves the complete order and takes its copies out of stock, or changes nothing at all. */
+	/**
+	 * Saves the complete order and takes its copies out of stock, or changes nothing at all.
+	 *
+	 * @param customerId the signed-in customer who gets the order, or null for a guest
+	 */
 	@Transactional
-	Order place(OrderInput input, String visitorId, String browserHash) {
+	Order place(OrderInput input, String visitorId, String browserHash, Long customerId) {
+		if (customerId != null) {
+			customers.hold(customerId);
+		}
 		// Requests from the same visitor, or for the same phone number, wait here for each other.
 		limiter.lockOrders(visitorId, input.phone());
 
@@ -70,7 +81,7 @@ class OrderService {
 				.map(item -> OrderItem.of(locked.get(item.bookId()), item.quantity()))
 				.toList();
 		input.items().forEach(item -> locked.get(item.bookId()).reserve(item.quantity()));
-		return orders.save(new Order(OrderCode.create(settings.mode()), input, items, browserHash));
+		return orders.save(new Order(OrderCode.create(settings.mode()), input, items, browserHash, customerId));
 	}
 
 	/** An order, but only for the browser that placed it. */

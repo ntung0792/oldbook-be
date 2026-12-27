@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 
 /** The accounts of customers. */
 @Service
-class CustomerService {
+public class CustomerService {
 
 	private static final String SESSION_PREFIX = "customer:";
 
@@ -31,6 +31,12 @@ class CustomerService {
 		return SESSION_PREFIX + id;
 	}
 
+	/** Keeps the account until the current transaction ends. Deleting it at the same moment waits, or came first. */
+	public void hold(long id) {
+		jdbc.sql("SELECT id FROM customer WHERE id = :id FOR KEY SHARE").param("id", id)
+				.query(Long.class).optional().orElseThrow(CustomerService::signInRequired);
+	}
+
 	/** The customer of a session. Empty for guests, and when the account no longer exists. */
 	Optional<Long> signedIn(Principal session) {
 		if (session == null || !session.getName().startsWith(SESSION_PREFIX)) {
@@ -40,6 +46,15 @@ class CustomerService {
 				.param("id", Long.valueOf(session.getName().substring(SESSION_PREFIX.length())))
 				.query(Long.class)
 				.optional();
+	}
+
+	/** The customer of a session, for everything that a guest cannot do. */
+	public long require(Principal session) {
+		return signedIn(session).orElseThrow(CustomerService::signInRequired);
+	}
+
+	private static ApiException signInRequired() {
+		return new ApiException(HttpStatus.UNAUTHORIZED, "SIGN_IN_REQUIRED");
 	}
 
 	/** Creates an account and returns its id. The database makes sure that a phone number has only one. */
