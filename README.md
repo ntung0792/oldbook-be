@@ -56,7 +56,7 @@ session. To run it without a terminal, put the password in the `OWNER_PASSWORD` 
 
 ## Where things are
 
-Each business area has its own package under `com.oldbook`, for example `store`, `owner` and `photo`. The `common` package has the
+Each business area has its own package under `com.oldbook`, for example `store`, `owner`, `catalog` and `photo`. The `common` package has the
 shared error format and request log. Database changes are in `src/main/resources/db/migration`, named by date and time.
 
 ## Rules for this code
