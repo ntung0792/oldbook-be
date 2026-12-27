@@ -1,0 +1,46 @@
+package com.oldbook.order;
+
+import java.util.List;
+import java.util.UUID;
+
+import com.oldbook.common.Text;
+import com.oldbook.store.PaymentMethod;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+/**
+ * Everything the customer reviewed before ordering. The texts are cleaned before they are checked.
+ *
+ * @param idempotencyKey a random value that the browser creates once for each order it reviews
+ * @param deliveryFee the fee the customer saw
+ */
+record OrderInput(
+		@NotNull UUID idempotencyKey,
+		@NotEmpty @Size(max = 100) List<@NotNull @Valid Item> items,
+		@NotNull Integer deliveryFee,
+		@NotNull @Size(min = 2, max = 100) String recipientName,
+		@NotNull @Pattern(regexp = PhoneNumber.PATTERN) String phone,
+		@NotNull Province province,
+		@NotNull @Size(max = 100) String ward,
+		@NotNull @Size(min = 5, max = 200) String street,
+		@Size(max = 500) String deliveryNote,
+		@NotNull PaymentMethod paymentMethod) {
+
+	/** @param price the price the customer saw for one copy */
+	record Item(@NotNull Long bookId, @NotNull @Min(1) @Max(999) Integer quantity, @NotNull Integer price) {
+	}
+
+	OrderInput {
+		recipientName = Text.clean(recipientName);
+		phone = Text.clean(phone);
+		phone = phone == null ? null : PhoneNumber.normalize(phone);
+		ward = Text.clean(ward);
+		street = Text.clean(street);
+		deliveryNote = Text.clean(deliveryNote);
+	}
+}

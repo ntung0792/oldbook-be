@@ -27,10 +27,19 @@ public class VisitorId {
 	}
 
 	public String of(String networkAddress) {
+		return hash(normalize(networkAddress));
+	}
+
+	/** A value that nobody can calculate without the secret key. Different purposes give different values. */
+	public String hash(String purpose, String text) {
+		return hash((purpose + ":" + text).getBytes(StandardCharsets.UTF_8));
+	}
+
+	private String hash(byte[] value) {
 		try {
 			Mac mac = Mac.getInstance("HmacSHA256");
 			mac.init(key);
-			return HexFormat.of().formatHex(mac.doFinal(normalize(networkAddress)));
+			return HexFormat.of().formatHex(mac.doFinal(value));
 		}
 		catch (GeneralSecurityException e) {
 			throw new IllegalStateException(e);

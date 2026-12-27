@@ -60,6 +60,11 @@ public class Book {
 		this.searchText = Text.forSearch(title + " " + author);
 	}
 
+	/** Takes copies out of stock for an order. The caller has locked the book and checked the quantity. */
+	public void reserve(int copies) {
+		quantity -= copies;
+	}
+
 	public Long getId() {
 		return id;
 	}
