@@ -38,6 +38,11 @@ public interface BookRepository extends JpaRepository<Book, Long> {
 	@Query("select b from Book b where b.id = :id")
 	Optional<Book> findAndLock(long id);
 
+	/** Always locks in the same order, so two orders never wait for each other's books. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select b from Book b where b.id in :ids order by b.id")
+	List<Book> findAndLockAll(Collection<Long> ids);
+
 	/** Changes nothing else, so an order that arrives at the same moment keeps its effect on the quantity. */
 	@Modifying
 	@Query("update Book b set b.visible = :visible where b.id = :id")

@@ -1,0 +1,35 @@
+package com.oldbook.order;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.oldbook.store.StoreMode;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class OrderInputTest {
+
+	@ParameterizedTest
+	@ValueSource(strings = { "0900000123", "0900 000 123", "0900.000.123", "+84900000123", "+84 900 000 123" })
+	void storesPhoneNumbersInOneFormat(String entered) {
+		assertThat(PhoneNumber.normalize(entered)).isEqualTo("0900000123").matches(PhoneNumber.PATTERN);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "0900 000", "09000001234", "0200000123", "84900000123", "+85900000123", "090000012a" })
+	void refusesOtherNumbers(String entered) {
+		assertThat(PhoneNumber.normalize(entered)).doesNotMatch(PhoneNumber.PATTERN);
+	}
+
+	@Test
+	void createsCodesWithoutCharactersThatLookAlike() {
+		assertThat(OrderCode.CHARACTERS).hasSize(31).doesNotContain("0", "O", "1", "I", "L");
+		assertThat(OrderCode.create(StoreMode.DEMO)).matches("DEMO-[" + OrderCode.CHARACTERS + "]{8}");
+		assertThat(OrderCode.create(StoreMode.REAL)).matches("[" + OrderCode.CHARACTERS + "]{8}");
+	}
+
+	@Test
+	void knowsAllProvinces() {
+		assertThat(Province.values()).hasSize(34);
+	}
+}
