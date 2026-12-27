@@ -1,15 +1,11 @@
 package com.oldbook.catalog;
 
-import java.text.Collator;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 
 import com.oldbook.common.ApiException;
 import com.oldbook.common.Text;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -27,9 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/admin/categories")
 class CategoryController {
 
-	record CategoryWithCount(@NotNull Long id, @NotNull String name, @NotNull Long bookCount) {
-	}
-
 	record CategoryInput(@NotBlank @Size(max = 100) String name) {
 	}
 
@@ -41,10 +34,7 @@ class CategoryController {
 
 	@GetMapping
 	List<CategoryWithCount> list() {
-		Collator vietnamese = Collator.getInstance(Locale.of("vi"));
-		return categories.findAllWithCount().stream()
-				.sorted(Comparator.comparing(CategoryWithCount::name, vietnamese))
-				.toList();
+		return CategoryWithCount.sorted(categories.findAllWithCount());
 	}
 
 	@PostMapping
