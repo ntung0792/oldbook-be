@@ -1,4 +1,4 @@
-package com.oldbook.order;
+package com.oldbook.common;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 
@@ -6,7 +6,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
  * The 34 provinces and cities since 1 July 2025. Only names are kept, because a province can become a city
  * without changing its name.
  */
-enum Province {
+public enum Province {
 	AN_GIANG("An Giang"),
 	BAC_NINH("Bắc Ninh"),
 	CA_MAU("Cà Mau"),
@@ -49,7 +49,7 @@ enum Province {
 	}
 
 	@JsonValue
-	String displayName() {
+	public String displayName() {
 		return displayName;
 	}
 }
