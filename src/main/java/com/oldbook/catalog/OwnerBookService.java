@@ -37,8 +37,7 @@ class OwnerBookService {
 	/** All books, newest first, including hidden and sold-out ones. */
 	@Transactional(readOnly = true)
 	Page<BookWithPhotos> search(String text, int page) {
-		String pattern = "%" + Text.forSearch(text).replaceAll("([!%_])", "!$1") + "%";
-		Page<Book> found = books.search(pattern,
+		Page<Book> found = books.search(Text.searchPattern(text),
 				PageRequest.of(page - 1, PAGE_SIZE, Sort.by(Sort.Direction.DESC, "id")));
 		Map<Long, List<Photo>> all = photos.ofBooks(found.map(Book::getId).toList());
 		return found.map(book -> new BookWithPhotos(book, all.get(book.getId())));

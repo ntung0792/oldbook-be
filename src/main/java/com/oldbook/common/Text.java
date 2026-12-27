@@ -5,6 +5,9 @@ import java.util.Locale;
 
 public final class Text {
 
+	/** PostgreSQL cannot store or compare this character. */
+	private static final String ZERO = "\0";
+
 	private Text() {
 	}
 
@@ -13,17 +16,23 @@ public final class Text {
 	 * characters. Returns null when nothing is left.
 	 */
 	public static String clean(String text) {
-		return text == null || text.isBlank() ? null : Normalizer.normalize(text.strip(), Normalizer.Form.NFC);
+		String cleaned = text == null ? "" : text.replace(ZERO, "").strip();
+		return cleaned.isEmpty() ? null : Normalizer.normalize(cleaned, Normalizer.Form.NFC);
 	}
 
 	/** "Nguyễn  Nhật Ánh" becomes "nguyen nhat anh". */
 	public static String forSearch(String text) {
-		return Normalizer.normalize(text, Normalizer.Form.NFD)
+		return Normalizer.normalize(text.replace(ZERO, ""), Normalizer.Form.NFD)
 				.replaceAll("\\p{M}", "")
 				.toLowerCase(Locale.ROOT)
 				.replace('đ', 'd')
 				// (?U) includes the special spaces in text that was copied from a website.
 				.replaceAll("(?U)\\s+", " ")
 				.strip();
+	}
+
+	/** For "like ... escape '!'": finds the text anywhere. Its own %, _ and ! have no special meaning. */
+	public static String searchPattern(String text) {
+		return "%" + forSearch(text).replaceAll("([!%_])", "!$1") + "%";
 	}
 }

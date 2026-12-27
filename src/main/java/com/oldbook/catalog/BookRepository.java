@@ -1,5 +1,7 @@
 package com.oldbook.catalog;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.LockModeType;
@@ -14,6 +16,22 @@ public interface BookRepository extends JpaRepository<Book, Long> {
 
 	@Query("select b from Book b where b.searchText like :pattern escape '!'")
 	Page<Book> search(String pattern, Pageable page);
+
+	/** Books that customers can buy now. */
+	@Query("""
+			select b from Book b
+			where b.visible and b.quantity > 0
+			  and b.searchText like :pattern escape '!'
+			  and (:anyCategory = true or b.category.id in :categories)
+			  and b.condition in :conditions
+			  and b.price between :minPrice and :maxPrice
+			""")
+	Page<Book> searchAvailable(String pattern, boolean anyCategory, Collection<Long> categories,
+			Collection<BookCondition> conditions, int minPrice, int maxPrice, Pageable page);
+
+	Optional<Book> findByIdAndVisibleTrue(long id);
+
+	List<Book> findByIdInAndVisibleTrue(Collection<Long> ids);
 
 	/** Other changes to this book, such as a new order, wait until the transaction ends. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
