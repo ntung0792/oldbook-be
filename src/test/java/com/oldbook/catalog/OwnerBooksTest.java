@@ -294,13 +294,13 @@ class OwnerBooksTest {
 	}
 
 	private ResultActions search(String text) throws Exception {
-		return mvc.perform(MockMvcRequestBuilders.get("/api/admin/books").param("q", text).with(user("owner")))
+		return mvc.perform(MockMvcRequestBuilders.get("/api/admin/books").param("q", text).with(user("owner").roles("OWNER")))
 				.andExpect(status().isOk());
 	}
 
 	private ResultActions send(String method, String address, Object body) throws Exception {
 		var request = MockMvcRequestBuilders.request(HttpMethod.valueOf(method), "/api/admin" + address)
-				.with(user("owner")).with(csrf());
+				.with(user("owner").roles("OWNER")).with(csrf());
 		if (body != null) {
 			request.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
 		}

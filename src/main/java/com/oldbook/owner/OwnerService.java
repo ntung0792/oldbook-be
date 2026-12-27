@@ -3,6 +3,7 @@ package com.oldbook.owner;
 import java.nio.charset.StandardCharsets;
 
 import com.oldbook.common.ApiException;
+import com.oldbook.common.Sessions;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -14,15 +15,24 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OwnerService {
 
+	/** The owner's sessions belong to this name, because the username can change. */
+	static final String SESSION_NAME = "owner";
+
 	private record Owner(String username, String passwordHash) {
 	}
 
 	private final JdbcClient jdbc;
+	private final Sessions sessions;
 	private final PasswordEncoder encoder = new BCryptPasswordEncoder(12);
 	private final Owner nobody = new Owner("", encoder.encode("nobody"));
 
-	OwnerService(JdbcClient jdbc) {
+	OwnerService(JdbcClient jdbc, Sessions sessions) {
 		this.jdbc = jdbc;
+		this.sessions = sessions;
+	}
+
+	String username() {
+		return find().username();
 	}
 
 	/** Fails in the same way, and takes the same time, whichever detail is wrong. */
@@ -40,14 +50,14 @@ public class OwnerService {
 		}
 	}
 
-	/** Changes the password and signs out every session except the given one. */
+	/** Changes the password and signs out every other session of the owner. */
 	@Transactional
 	void changePassword(String newPassword, String currentSessionId) {
 		jdbc.sql("UPDATE owner SET password_hash = :hash").param("hash", hash(newPassword)).update();
-		jdbc.sql("DELETE FROM spring_session WHERE session_id <> :id").param("id", currentSessionId).update();
+		sessions.endOthers(SESSION_NAME, currentSessionId);
 	}
 
-	/** Creates the owner, or replaces the username and password. Signs out every session. */
+	/** Creates the owner, or replaces the username and password. Signs out every session of the owner. */
 	@Transactional
 	public void setOwner(String username, String password) {
 		jdbc.sql("""
@@ -57,7 +67,7 @@ public class OwnerService {
 				.param("username", username)
 				.param("hash", hash(password))
 				.update();
-		jdbc.sql("DELETE FROM spring_session").update();
+		sessions.endAll(SESSION_NAME);
 	}
 
 	private Owner find() {

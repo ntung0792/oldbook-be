@@ -58,8 +58,8 @@ largest allowed photos were processed without problems.
 
 ## Forgotten owner password
 
-Run the `set-owner` command again, with the same or a new username. It replaces the password and signs out every
-session. To run it without a terminal, put the password in the `OWNER_PASSWORD` environment variable.
+Run the `set-owner` command again, with the same or a new username. It replaces the password and signs out the
+owner everywhere. To run it without a terminal, put the password in the `OWNER_PASSWORD` environment variable.
 
 ## Sample data for the demo
 
@@ -86,7 +86,8 @@ named by date and time.
 ## Rules for this code
 
 - Every error response has a fixed `code`, and `fields` when input is wrong. The website turns codes into messages.
-- Every address under `/api/admin` needs a signed-in owner. Every change needs the `XSRF-TOKEN` cookie repeated in
-  the `X-XSRF-TOKEN` header.
+- Every address under `/api/admin` needs a session with the role `OWNER`. The owner and customers have separate
+  cookies, `owner-session` and `customer-session`. The address decides which one counts.
+- Every change needs the `XSRF-TOKEN` cookie repeated in the `X-XSRF-TOKEN` header.
 - Logs never contain request bodies, cookies, network addresses, search terms or order codes.
 - This repository is public. Never commit secrets, real personal details or production settings.

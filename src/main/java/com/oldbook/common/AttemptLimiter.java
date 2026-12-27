@@ -14,11 +14,18 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 public class AttemptLimiter {
 
+	/** What is counted. Each kind has its own count, so failures of one kind never block another. */
 	public enum Kind {
-		SIGN_IN, LOOKUP, ORDER
-	}
+		OWNER_SIGN_IN(5, 15), LOOKUP(5, 15), ORDER(5, 60);
 
-	private static final int MAX_ORDERS_PER_HOUR = 5;
+		private final int limit;
+		private final int minutes;
+
+		Kind(int limit, int minutes) {
+			this.limit = limit;
+			this.minutes = minutes;
+		}
+	}
 
 	private final JdbcClient jdbc;
 	private final TransactionTemplate transaction;
@@ -29,10 +36,10 @@ public class AttemptLimiter {
 	}
 
 	/**
-	 * Runs an action that fails with an ApiException, and blocks a visitor for 15 minutes after 5 failures
-	 * within 15 minutes. The failure is recorded before the action starts and removed when it succeeds, so
-	 * sending many requests at the same moment does not get around the limit. Do not call this inside a
-	 * transaction.
+	 * Runs an action that fails with an ApiException, and blocks a visitor who fails too often. With a limit of 5 in
+	 * 15 minutes, the fifth failure within 15 minutes blocks for 15 minutes. The failure is recorded before the action
+	 * starts and removed when it succeeds, so sending many requests at the same moment does not get around the limit.
+	 * Do not call this inside a transaction.
 	 */
 	public <T> T run(Kind kind, String visitorId, Supplier<T> action) {
 		Long attempt = transaction.execute(status -> recordUnlessBlocked(kind, visitorId));
@@ -54,15 +61,17 @@ public class AttemptLimiter {
 	private Long recordUnlessBlocked(Kind kind, String visitorId) {
 		lock(kind + visitorId);
 		boolean blocked = jdbc.sql("""
-				SELECT count(*) = 5
-				   AND max(created_at) - min(created_at) <= interval '15 minutes'
-				   AND max(created_at) > now() - interval '15 minutes'
+				SELECT count(*) = :limit
+				   AND max(created_at) - min(created_at) <= make_interval(mins => :minutes)
+				   AND max(created_at) > now() - make_interval(mins => :minutes)
 				FROM (SELECT created_at FROM attempt
 				      WHERE kind = :kind AND visitor_id = :visitor
-				      ORDER BY created_at DESC LIMIT 5) latest
+				      ORDER BY created_at DESC LIMIT :limit) latest
 				""")
 				.param("kind", kind.name())
 				.param("visitor", visitorId)
+				.param("limit", kind.limit)
+				.param("minutes", kind.minutes)
 				.query(Boolean.class)
 				.single();
 		if (blocked) {
@@ -84,13 +93,15 @@ public class AttemptLimiter {
 	public void countOrder(String visitorId) {
 		int recent = jdbc.sql("""
 				SELECT count(*) FROM attempt
-				WHERE kind = :kind AND visitor_id = :visitor AND created_at > now() - interval '1 hour'
+				WHERE kind = :kind AND visitor_id = :visitor
+				  AND created_at > now() - make_interval(mins => :minutes)
 				""")
 				.param("kind", Kind.ORDER.name())
 				.param("visitor", visitorId)
+				.param("minutes", Kind.ORDER.minutes)
 				.query(Integer.class)
 				.single();
-		if (recent >= MAX_ORDERS_PER_HOUR) {
+		if (recent >= Kind.ORDER.limit) {
 			throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_ORDERS");
 		}
 		record(Kind.ORDER, visitorId);

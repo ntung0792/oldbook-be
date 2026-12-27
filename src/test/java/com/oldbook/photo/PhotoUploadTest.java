@@ -161,7 +161,7 @@ class PhotoUploadTest {
 		String session = send("/api/admin/session", "XSRF-TOKEN=t", "application/json",
 				"{\"username\":\"owner\",\"password\":\"a long password\"}".getBytes(StandardCharsets.UTF_8))
 				.headers().allValues("Set-Cookie").stream()
-				.filter(cookie -> cookie.startsWith("session=")).findFirst().orElseThrow().split(";")[0];
+				.filter(cookie -> cookie.startsWith("owner-session=")).findFirst().orElseThrow().split(";")[0];
 
 		// Anything after the end of a JPEG is ignored.
 		byte[] largest = Arrays.copyOf(sample("jpg"), TEN_MB);
@@ -197,7 +197,7 @@ class PhotoUploadTest {
 
 	private ResultActions upload(byte[] content) throws Exception {
 		return mvc.perform(multipart("/api/admin/photos").file(new MockMultipartFile("file", content))
-				.with(user("owner")).with(csrf()));
+				.with(user("owner").roles("OWNER")).with(csrf()));
 	}
 
 	private Photo uploaded(byte[] content) throws Exception {
