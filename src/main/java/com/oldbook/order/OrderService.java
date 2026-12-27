@@ -79,6 +79,12 @@ class OrderService {
 		return orders.findByCodeAndBrowserHash(code, browserHash).orElseThrow(ApiException::notFound);
 	}
 
+	/** An order, for a customer who knows both its code and its phone number. */
+	@Transactional(readOnly = true)
+	Order find(String code, String phone) {
+		return orders.findByCodeAndPhone(code, phone).orElseThrow(ApiException::notFound);
+	}
+
 	private static void checkSettings(OrderInput input, StoreSettings settings) {
 		if (!settings.isCheckoutOpen()) {
 			throw new ApiException(HttpStatus.CONFLICT, "CHECKOUT_CLOSED");

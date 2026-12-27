@@ -10,6 +10,7 @@ final class PhoneNumber {
 
 	/** "+84 900.000.123" becomes "0900000123". Anything else that is not a phone number stays invalid. */
 	static String normalize(String entered) {
-		return entered.replaceAll("[\\s.]", "").replaceFirst("^\\+84", "0");
+		// (?U) includes the special spaces in text that was copied from a website.
+		return entered.replaceAll("(?U)[\\s.]", "").replaceFirst("^\\+84", "0");
 	}
 }

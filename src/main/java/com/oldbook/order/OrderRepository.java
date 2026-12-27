@@ -13,5 +13,8 @@ interface OrderRepository extends JpaRepository<Order, Long> {
 	@EntityGraph(attributePaths = "items")
 	Optional<Order> findByCodeAndBrowserHash(String code, String browserHash);
 
+	@EntityGraph(attributePaths = "items")
+	Optional<Order> findByCodeAndPhone(String code, String phone);
+
 	int countByPhoneAndStatus(String phone, OrderStatus status);
 }
