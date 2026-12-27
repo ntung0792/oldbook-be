@@ -73,7 +73,12 @@ public class CatalogueService {
 	}
 
 	Cart checkCart(List<CartItemInput> items) {
-		List<Book> found = books.findByIdInAndVisibleTrue(items.stream().map(CartItemInput::bookId).toList());
+		List<Long> ids = items.stream().map(CartItemInput::bookId).distinct().toList();
+		if (ids.size() < items.size()) {
+			// The copies of a repeated book would be counted twice.
+			throw ApiException.invalid("items", "INVALID");
+		}
+		List<Book> found = books.findByIdInAndVisibleTrue(ids);
 		Map<Long, Integer> quantities = found.stream().collect(Collectors.toMap(Book::getId, Book::getQuantity));
 		Map<Long, BookCard> cards = cards(found).stream()
 				.collect(Collectors.toMap(BookCard::id, Function.identity()));

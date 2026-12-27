@@ -138,7 +138,7 @@ class CatalogueTest {
 		long tooFew = book("Còn ít").price(10000).quantity(1).save();
 		long sold = book("Đã bán").quantity(0).save();
 		long hidden = book("Đang ẩn").visible(false).save();
-		checkCart(available, 2, tooFew, 2, sold, 1, hidden, 1)
+		checkCart(available, 2, tooFew, 2, sold, 1, hidden, 1).andExpect(status().isOk())
 				.andExpect(jsonPath("$.items[*].available").value(contains(3, 1, 0, 0)))
 				.andExpect(jsonPath("$.items[0].book.price").value(45000))
 				.andExpect(jsonPath("$.items[2].book.title").value("Đã bán"))
@@ -156,6 +156,13 @@ class CatalogueTest {
 		checkCart(first, 9, second, 1).andExpect(jsonPath("$.tooManyCopies").value(false))
 				.andExpect(jsonPath("$.maxCopies").value(10));
 		checkCart(first, 9, second, 2).andExpect(jsonPath("$.tooManyCopies").value(true));
+	}
+
+	@Test
+	void refusesACartWithTheSameBookTwice() throws Exception {
+		long book = book("A").quantity(3).save();
+		checkCart(book, 2, book, 2).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields[0].field").value("items"));
 	}
 
 	@Test
@@ -200,7 +207,7 @@ class CatalogueTest {
 			json.append(i == 0 ? "" : ",").append("{\"bookId\":%d,\"quantity\":%d}".formatted(items[i], items[i + 1]));
 		}
 		return mvc.perform(post("/api/cart/check").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-				.content("{\"items\":[" + json + "]}")).andExpect(status().isOk());
+				.content("{\"items\":[" + json + "]}"));
 	}
 
 	private long category(String name) {
