@@ -22,7 +22,8 @@ public final class Text {
 				.replaceAll("\\p{M}", "")
 				.toLowerCase(Locale.ROOT)
 				.replace('đ', 'd')
-				.replaceAll("\\s+", " ")
+				// (?U) includes the special spaces in text that was copied from a website.
+				.replaceAll("(?U)\\s+", " ")
 				.strip();
 	}
 }

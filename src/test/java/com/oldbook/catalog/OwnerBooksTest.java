@@ -126,11 +126,12 @@ class OwnerBooksTest {
 	void changesTheOrderOfPhotosAndReleasesRemovedOnes() throws Exception {
 		List<String> photos = photos(3);
 		long id = add(book("photoIds", photos));
+		jdbc.sql("UPDATE book_photo SET created_at = now() - interval '30 days'").update();
 		List<String> changed = List.of(photos.get(2), photos.get(0));
 		send("PUT", "/books/" + id, book("photoIds", changed, "loadedQuantity", 1)).andExpect(status().isNoContent());
 
 		send("GET", "/books/" + id, null).andExpect(jsonPath("$.photos[*].id").value(contains(changed.toArray())));
-		assertThat(jdbc.sql("SELECT book_id IS NULL FROM book_photo WHERE id = :id")
+		assertThat(jdbc.sql("SELECT book_id IS NULL AND created_at > now() - interval '1 hour' FROM book_photo WHERE id = :id")
 				.param("id", UUID.fromString(photos.get(1))).query(Boolean.class).single()).isTrue();
 	}
 
@@ -206,9 +207,10 @@ class OwnerBooksTest {
 	@ParameterizedTest
 	@ValueSource(strings = { "nguyen nhat anh", "NGUYỄN NHẬT ÁNH", "  mắt  biếc ", "MAT BIEC", "đang", "dang" })
 	void searchesWithoutAccentsOrCapitals(String text) throws Exception {
-		add(book("title", "Mắt biếc đang đọc", "author", "Nguyễn Nhật Ánh"));
+		// The space after "Mắt" is one that websites use.
+		add(book("title", "Mắt\u00a0biếc đang đọc", "author", "Nguyễn Nhật Ánh"));
 		add(book());
-		search(text).andExpect(jsonPath("$.books[*].title").value(contains("Mắt biếc đang đọc")));
+		search(text).andExpect(jsonPath("$.books[*].title").value(contains("Mắt\u00a0biếc đang đọc")));
 	}
 
 	@Test

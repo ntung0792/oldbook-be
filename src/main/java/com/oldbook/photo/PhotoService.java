@@ -63,7 +63,8 @@ public class PhotoService {
 	/** Gives a book exactly these photos, in this order. Photos it no longer uses are deleted later. */
 	@Transactional
 	public void attach(long bookId, List<UUID> photoIds) {
-		jdbc.sql("UPDATE book_photo SET book_id = NULL, position = NULL WHERE book_id = :book")
+		// The new time gives removed photos another day, because an open page may still show them.
+		jdbc.sql("UPDATE book_photo SET book_id = NULL, position = NULL, created_at = now() WHERE book_id = :book")
 				.param("book", bookId).update();
 		for (int position = 0; position < photoIds.size(); position++) {
 			int attached = jdbc.sql("""
