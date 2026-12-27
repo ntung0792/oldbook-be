@@ -191,8 +191,36 @@ class PhotoUploadTest {
 		assertThat(file(old.largeFile())).doesNotExist();
 		assertThat(file(recent.largeFile())).exists();
 		assertThat(file(attached.largeFile())).exists();
-		assertThat(jdbc.sql("SELECT count(*) FROM book_photo WHERE id = :id").param("id", old.id())
-				.query(Integer.class).single()).isZero();
+		assertThat(rows(old)).isZero();
+	}
+
+	@Test
+	void triesAgainWhenAFileCouldNotBeDeleted() throws Exception {
+		Photo stuck = uploaded(sample("jpg"));
+		Photo other = uploaded(sample("jpg"));
+		jdbc.sql("UPDATE book_photo SET created_at = now() - interval '26 hours' WHERE id = :id")
+				.param("id", stuck.id()).update();
+		jdbc.sql("UPDATE book_photo SET created_at = now() - interval '25 hours' WHERE id = :id")
+				.param("id", other.id()).update();
+		// No system can delete a folder that is not empty, so this stands in for a disk error.
+		Path file = file(stuck.largeFile());
+		Files.delete(file);
+		Path inside = Files.createFile(Files.createDirectory(file).resolve("inside"));
+
+		photos.deleteUnattachedPhotos();
+		assertThat(rows(stuck)).isEqualTo(1);
+		assertThat(rows(other)).isZero();
+		assertThat(file(other.largeFile())).doesNotExist();
+
+		Files.delete(inside);
+		photos.deleteUnattachedPhotos();
+		assertThat(rows(stuck)).isZero();
+		assertThat(file).doesNotExist();
+	}
+
+	private int rows(Photo photo) {
+		return jdbc.sql("SELECT count(*) FROM book_photo WHERE id = :id").param("id", photo.id())
+				.query(Integer.class).single();
 	}
 
 	private ResultActions upload(byte[] content) throws Exception {
