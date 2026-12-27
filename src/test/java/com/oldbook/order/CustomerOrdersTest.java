@@ -112,6 +112,15 @@ class CustomerOrdersTest extends OrderTestBase {
 		place(order(book, 1, 50000).with("forAccount", "false")).andExpect(status().isCreated());
 	}
 
+	/** Even with a normal session, because one can start at the moment the owner creates the password. */
+	@Test
+	void savesNothingWhileThePasswordIsTemporary() throws Exception {
+		jdbc.sql("UPDATE customer SET temporary_until = now() + interval '1 hour'").update();
+		placeAs(customer, forAccount()).andExpect(status().isUnauthorized());
+		list(customer, 1).andExpect(status().isUnauthorized());
+		assertNothingSaved();
+	}
+
 	@Test
 	void savesARepeatedAccountOrderOnce() throws Exception {
 		Input input = forAccount();

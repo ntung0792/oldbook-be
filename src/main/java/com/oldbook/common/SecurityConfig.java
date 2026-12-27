@@ -36,6 +36,7 @@ class SecurityConfig {
 						.requestMatchers(OWNER_ADDRESSES).hasRole("OWNER")
 						.requestMatchers(HttpMethod.POST, "/api/customer/account").permitAll()
 						.requestMatchers("/api/customer/session").permitAll()
+						.requestMatchers(HttpMethod.PUT, "/api/customer/password").hasAnyRole("CUSTOMER", "PASSWORD_CHANGE")
 						.requestMatchers("/api/customer/**").hasRole("CUSTOMER")
 						.anyRequest().permitAll())
 				// Every change must repeat the XSRF-TOKEN cookie in a header, which other sites cannot do.

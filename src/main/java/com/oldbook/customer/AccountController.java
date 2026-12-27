@@ -2,14 +2,17 @@ package com.oldbook.customer;
 
 import java.security.Principal;
 
+import com.oldbook.common.ApiException;
 import com.oldbook.common.AttemptLimiter;
 import com.oldbook.common.AttemptLimiter.Kind;
 import com.oldbook.common.PhoneNumber;
 import com.oldbook.common.Province;
+import com.oldbook.common.Sessions;
 import com.oldbook.common.Text;
 import com.oldbook.common.VisitorId;
 import com.oldbook.customer.CustomerService.Customer;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -69,7 +72,8 @@ class AccountController {
 		}
 	}
 
-	record CustomerPasswordChange(@NotBlank @Size(max = 200) String currentPassword, @NotBlank String newPassword) {
+	/** @param currentPassword missing only when the customer signed in with a temporary password */
+	record CustomerPasswordChange(@Size(max = 200) String currentPassword, @NotBlank String newPassword) {
 	}
 
 	record AccountDeletion(@NotBlank @Size(max = 200) String currentPassword) {
@@ -78,11 +82,13 @@ class AccountController {
 	private final CustomerService customers;
 	private final AttemptLimiter limiter;
 	private final VisitorId visitorId;
+	private final Sessions sessions;
 
-	AccountController(CustomerService customers, AttemptLimiter limiter, VisitorId visitorId) {
+	AccountController(CustomerService customers, AttemptLimiter limiter, VisitorId visitorId, Sessions sessions) {
 		this.customers = customers;
 		this.limiter = limiter;
 		this.visitorId = visitorId;
+		this.sessions = sessions;
 	}
 
 	@GetMapping("/account")
@@ -118,8 +124,16 @@ class AccountController {
 	@PutMapping("/password")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void changePassword(@Valid @RequestBody CustomerPasswordChange input, Principal session,
-			HttpServletRequest request) {
+			HttpServletRequest request, HttpServletResponse response) {
+		if (request.isUserInRole("PASSWORD_CHANGE")) {
+			long id = customers.replaceTemporaryPassword(session, input.newPassword());
+			sessions.start(CustomerService.sessionName(id), "CUSTOMER", request, response);
+			return;
+		}
 		long id = customers.require(session);
+		if (input.currentPassword() == null || input.currentPassword().isBlank()) {
+			throw ApiException.invalid("currentPassword", "REQUIRED");
+		}
 		limitFailures(request, () -> customers.checkCurrentPassword(id, input.currentPassword()));
 		customers.changePassword(id, input.newPassword(), request.getSession().getId());
 	}

@@ -139,6 +139,14 @@ public class AttemptLimiter {
 				.single();
 	}
 
+	/** Forgets all attempts, so a blocked visitor can try again. */
+	public void clear(Kind kind, String visitorId) {
+		jdbc.sql("DELETE FROM attempt WHERE kind = :kind AND visitor_id = :visitor")
+				.param("kind", kind.name())
+				.param("visitor", visitorId)
+				.update();
+	}
+
 	private void remove(Long attempt) {
 		jdbc.sql("DELETE FROM attempt WHERE id = :id").param("id", attempt).update();
 	}
