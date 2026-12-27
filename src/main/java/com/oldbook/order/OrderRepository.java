@@ -1,6 +1,7 @@
 package com.oldbook.order;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,6 +22,15 @@ interface OrderRepository extends JpaRepository<Order, Long> {
 
 	@EntityGraph(attributePaths = "items")
 	Optional<Order> findByCodeAndPhone(String code, String phone);
+
+	Page<Order> findByCustomerId(long customerId, Pageable page);
+
+	@Query("select o.code from Order o where o.customerId = :customerId and o.status in :statuses order by o.id")
+	List<String> findCodes(long customerId, Collection<OrderStatus> statuses);
+
+	/** Always asks for the customer too, so an order of someone else is simply not found. */
+	@EntityGraph(attributePaths = "items")
+	Optional<Order> findByCodeAndCustomerId(String code, long customerId);
 
 	int countByPhoneAndStatus(String phone, OrderStatus status);
 

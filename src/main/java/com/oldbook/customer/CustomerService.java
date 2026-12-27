@@ -40,6 +40,12 @@ public class CustomerService {
 		return SESSION_PREFIX + id;
 	}
 
+	/** Keeps the account until the current transaction ends. Deleting it at the same moment waits, or came first. */
+	public void hold(long id) {
+		jdbc.sql("SELECT id FROM customer WHERE id = :id FOR KEY SHARE").param("id", id)
+				.query(Long.class).optional().orElseThrow(CustomerService::signInRequired);
+	}
+
 	/** The customer of a session. Empty for guests, and when the account no longer exists. */
 	Optional<Long> signedIn(Principal session) {
 		if (session == null || !session.getName().startsWith(SESSION_PREFIX)) {

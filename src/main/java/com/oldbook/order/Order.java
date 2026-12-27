@@ -12,6 +12,7 @@ import com.oldbook.order.OrderEvent.Type;
 import com.oldbook.store.PaymentMethod;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -24,6 +25,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import org.hibernate.annotations.BatchSize;
 import org.springframework.http.HttpStatus;
 
 @Entity
@@ -72,9 +74,14 @@ class Order {
 
 	private String browserHash;
 
+	/** Missing for guests. Only the database changes it, when the customer deletes the account. */
+	@Column(updatable = false)
+	private Long customerId;
+
 	private Instant createdAt;
 
 	@ElementCollection
+	@BatchSize(size = 20)
 	@CollectionTable(name = "order_item", joinColumns = @JoinColumn(name = "order_id"))
 	@OrderBy("bookId")
 	private List<OrderItem> items = new ArrayList<>();
@@ -87,7 +94,8 @@ class Order {
 	protected Order() {
 	}
 
-	Order(String code, OrderInput input, List<OrderItem> items, String browserHash) {
+	/** @param customerId missing for guests */
+	Order(String code, OrderInput input, List<OrderItem> items, String browserHash, Long customerId) {
 		this.code = code;
 		this.status = OrderStatus.NEW;
 		this.paymentStatus = PaymentStatus.UNPAID;
@@ -103,6 +111,7 @@ class Order {
 		this.total = getSubtotal() + deliveryFee;
 		this.idempotencyKey = input.idempotencyKey();
 		this.browserHash = browserHash;
+		this.customerId = customerId;
 		this.createdAt = now();
 		this.events.add(new OrderEvent(Type.PLACED, createdAt));
 	}
