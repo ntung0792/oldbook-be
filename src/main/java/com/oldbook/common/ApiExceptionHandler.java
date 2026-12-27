@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /** Gives every error the same format, without technical details. */
@@ -57,6 +58,12 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 				}))
 				.toList();
 		return ResponseEntity.badRequest().body(new ApiError("INVALID_INPUT", fields));
+	}
+
+	@Override
+	protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException e,
+			HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+		return ResponseEntity.status(status).body(ApiError.of("PHOTO_TOO_LARGE"));
 	}
 
 	@Override

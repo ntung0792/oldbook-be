@@ -11,4 +11,7 @@ store:
 visitor:
   key: local-only-key-for-development-use
 
+photos:
+  directory: local-photos
+
 secure-cookies: false

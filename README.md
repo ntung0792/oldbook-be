@@ -40,9 +40,14 @@ Docker must be running, because the tests use a real PostgreSQL.
 |---|---|
 | `STORE_MODE` | `demo` or `real`. Required. The first start saves it in the database, and it cannot be changed afterwards. |
 | `VISITOR_KEY` | A random secret of at least 32 characters. It keeps visitors' network addresses anonymous. Required. |
+| `PHOTO_DIR` | The folder for uploaded photos. The web server shows it under `/photos`. Required. |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | The database connection. Required. |
 
-The `local` profile sets all of these for development, in demo mode.
+The `local` profile sets all of these for development, in demo mode. It keeps photos in `local-photos` and shows them
+itself.
+
+Photos need the most memory. With a heap of 512 MB (`-Xmx512m`) and a limit of 1,000 MB for the whole program, the
+largest allowed photos were processed without problems.
 
 ## Forgotten owner password
 
@@ -51,7 +56,7 @@ session. To run it without a terminal, put the password in the `OWNER_PASSWORD` 
 
 ## Where things are
 
-Each business area has its own package under `com.oldbook`, for example `store` and `owner`. The `common` package has the
+Each business area has its own package under `com.oldbook`, for example `store`, `owner` and `photo`. The `common` package has the
 shared error format and request log. Database changes are in `src/main/resources/db/migration`, named by date and time.
 
 ## Rules for this code
