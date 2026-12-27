@@ -27,9 +27,10 @@ class OrderInputTest {
 
 	@Test
 	void createsCodesWithoutCharactersThatLookAlike() {
-		assertThat(OrderCode.CHARACTERS).hasSize(31).doesNotContain("0", "O", "1", "I", "L");
-		assertThat(OrderCode.create(StoreMode.DEMO)).matches("DEMO-[" + OrderCode.CHARACTERS + "]{8}");
-		assertThat(OrderCode.create(StoreMode.REAL)).matches("[" + OrderCode.CHARACTERS + "]{8}");
+		String characters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+		assertThat(characters).hasSize(31).doesNotContain("0", "O", "1", "I", "L");
+		assertThat(OrderCode.create(StoreMode.DEMO)).matches("DEMO-[" + characters + "]{8}");
+		assertThat(OrderCode.create(StoreMode.REAL)).matches("[" + characters + "]{8}");
 	}
 
 	@ParameterizedTest

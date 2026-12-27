@@ -7,6 +7,8 @@ Compose, and a terminal. Run every command in the folder of the installation, un
 - [Install](#install)
 - [Update and roll back](#update-and-roll-back)
 - [Reset the owner password](#reset-the-owner-password)
+- [Help a customer who forgot the password](#help-a-customer-who-forgot-the-password)
+- [When a customer deletes the account](#when-a-customer-deletes-the-account)
 - [Reset the demo every week](#reset-the-demo-every-week)
 - [Back up and restore](#back-up-and-restore)
 - [Protect the server](#protect-the-server)
@@ -90,7 +92,10 @@ account, secrets and settings. Browsers do keep one owner sign-in and one custom
 3. Write down the old `SERVER_VERSION` and `WEBSITE_VERSION` in `.env`, then replace them with the new ones.
 4. Run `docker compose up -d --wait`. The store is away for up to a minute. Database changes run by themselves.
 
-After the update that adds customer accounts, the owner has to sign in again once.
+**The update that adds customer accounts** keeps all existing orders as they are. They stay guest orders: customers
+find them with the order code and phone number as before, and they never appear in an account. The owner has to sign in
+again once. If you roll back this update, accounts are unavailable until you update again, but nothing in them is lost.
+Orders placed in the meantime are guest orders.
 
 To roll back, put the old versions back in `.env` and run the same command. The older server also works with the newer
 database, unless the notes of an update say otherwise. In that case, restore the backup from step 1.
@@ -105,6 +110,36 @@ docker compose run --rm api --command=set-owner --username=owner
 
 This replaces the username and the password, and signs out the owner everywhere. In a demo, change the
 password in `.env` instead and run the weekly reset by hand. Otherwise the next reset brings the old password back.
+
+## Help a customer who forgot the password
+
+The store sends no email or text messages, so customers call. Nobody can look up a password, not even the owner.
+
+1. Ask for the phone number of the account and end the call.
+2. In the owner area, open the settings and then the page for customers who forgot their password. Search for the
+   complete phone number.
+3. **Call that number back yourself.** Continue only with the person who answers there. This call is the only proof that
+   the account belongs to them. Never send the password in a message or give it to someone who called you.
+4. Create the temporary password and read it out. It is shown only once. The customer may type small letters and leave
+   out the hyphens.
+5. The customer signs in with it and chooses a new password. Until then, the account stays closed.
+
+The temporary password works for 24 hours. If it is lost or too old, create another one, which replaces it. Creating one
+signs the customer out everywhere and ends the pause after too many failed attempts for that phone number.
+
+## When a customer deletes the account
+
+The account, its saved address and its sign-ins disappear from the store at once. The orders stay, because the store
+needs them, and become guest orders.
+
+**Backups made earlier still contain the account.** `backup.sh` deletes them after 14 days, or after `KEEP_DAYS`.
+Copies on another computer are not deleted by that, so remove those on the same schedule. If you restore a backup,
+accounts that were deleted after it was made come back. Customers can delete them again themselves. For a customer who
+asks you to do it:
+
+```sh
+docker compose exec db psql -U oldbook -c "DELETE FROM customer WHERE phone = '0900000123'"
+```
 
 ## Reset the demo every week
 

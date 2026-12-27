@@ -8,6 +8,7 @@ import com.oldbook.common.PhoneNumber;
 import com.oldbook.common.Sessions;
 import com.oldbook.common.Text;
 import com.oldbook.common.VisitorId;
+import com.oldbook.customer.CustomerService.SignedIn;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -51,7 +52,8 @@ class CustomerController {
 		}
 	}
 
-	record CustomerSession(@NotNull Boolean signedIn) {
+	/** @param newPasswordRequired the customer used a temporary password, and can only set a new one or sign out */
+	record CustomerSession(@NotNull Boolean signedIn, @NotNull Boolean newPasswordRequired) {
 	}
 
 	private final CustomerService customers;
@@ -73,23 +75,25 @@ class CustomerController {
 		PasswordRules.check("password", input.password(), input.phone());
 		limiter.count(Kind.REGISTRATION, visitorId.of(request.getRemoteAddr()));
 		long id = customers.register(input.name(), input.phone(), input.password());
-		return start(id, request, response);
+		return start(new SignedIn(id, false), request, response);
 	}
 
 	@PostMapping("/session")
 	CustomerSession signIn(@Valid @RequestBody CustomerSignIn input, HttpServletRequest request,
 			HttpServletResponse response) {
 		// The visitor comes first. A blocked visitor must not use up the attempts for a phone number.
-		long id = limiter.run(Kind.CUSTOMER_SIGN_IN, visitorId.of(request.getRemoteAddr()),
-				() -> limiter.run(Kind.CUSTOMER_PHONE, visitorId.hash("customer-phone", input.phone()),
+		SignedIn customer = limiter.run(Kind.CUSTOMER_SIGN_IN, visitorId.of(request.getRemoteAddr()),
+				() -> limiter.run(Kind.CUSTOMER_PHONE, customers.attemptsFor(input.phone()),
 						() -> customers.checkSignIn(input.phone(), input.password())));
-		return start(id, request, response);
+		return start(customer, request, response);
 	}
 
 	/** Also answers guests, so the website can ask without causing an error. */
 	@GetMapping("/session")
 	CustomerSession current(Principal session) {
-		return new CustomerSession(customers.signedIn(session).isPresent());
+		return customers.signedIn(session)
+				.map(customer -> new CustomerSession(true, customer.newPasswordRequired()))
+				.orElse(new CustomerSession(false, false));
 	}
 
 	@DeleteMapping("/session")
@@ -101,8 +105,9 @@ class CustomerController {
 		}
 	}
 
-	private CustomerSession start(long id, HttpServletRequest request, HttpServletResponse response) {
-		sessions.start(CustomerService.sessionName(id), "CUSTOMER", request, response);
-		return new CustomerSession(true);
+	private CustomerSession start(SignedIn customer, HttpServletRequest request, HttpServletResponse response) {
+		sessions.start(CustomerService.sessionName(customer.id()),
+				customer.newPasswordRequired() ? "PASSWORD_CHANGE" : "CUSTOMER", request, response);
+		return new CustomerSession(true, customer.newPasswordRequired());
 	}
 }
