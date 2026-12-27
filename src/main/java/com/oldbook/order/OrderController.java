@@ -1,5 +1,6 @@
 package com.oldbook.order;
 
+import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -9,6 +10,7 @@ import com.oldbook.common.AttemptLimiter.Kind;
 import com.oldbook.common.PhoneNumber;
 import com.oldbook.common.Text;
 import com.oldbook.common.VisitorId;
+import com.oldbook.customer.CustomerService;
 import com.oldbook.store.BankDetails;
 import com.oldbook.store.PaymentMethod;
 import com.oldbook.store.StoreService;
@@ -58,22 +60,28 @@ class OrderController {
 	private final VisitorId visitorId;
 	private final BrowserCookie browserCookie;
 	private final AttemptLimiter limiter;
+	private final CustomerService customers;
 
 	OrderController(OrderService orders, StoreService store, VisitorId visitorId, BrowserCookie browserCookie,
-			AttemptLimiter limiter) {
+			AttemptLimiter limiter, CustomerService customers) {
 		this.orders = orders;
 		this.store = store;
 		this.visitorId = visitorId;
 		this.browserCookie = browserCookie;
 		this.limiter = limiter;
+		this.customers = customers;
 	}
 
+	/** The input says whether the order is for an account. Which account it is always comes from the session. */
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	ResponseEntity<PlacedOrder> place(@Valid @RequestBody OrderInput input,
-			@CookieValue(name = BrowserCookie.NAME, required = false) String cookie, HttpServletRequest request) {
+			@CookieValue(name = BrowserCookie.NAME, required = false) String cookie, HttpServletRequest request,
+			Principal session) {
+		Long customerId = Boolean.TRUE.equals(input.forAccount()) ? customers.require(session) : null;
 		String browser = cookie == null || cookie.isBlank() ? browserCookie.valueFor(input.idempotencyKey()) : cookie;
-		Order order = orders.place(input, visitorId.of(request.getRemoteAddr()), browserCookie.hash(browser));
+		Order order = orders.place(input, visitorId.of(request.getRemoteAddr()), browserCookie.hash(browser),
+				customerId);
 		return ResponseEntity.status(HttpStatus.CREATED)
 				.header(HttpHeaders.SET_COOKIE, browserCookie.create(browser).toString())
 				.body(new PlacedOrder(order.getCode()));

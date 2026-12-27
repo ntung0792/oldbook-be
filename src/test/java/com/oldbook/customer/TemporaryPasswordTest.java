@@ -169,7 +169,7 @@ class TemporaryPasswordTest {
 		expectSession(limited, true, true);
 
 		for (MockHttpServletRequestBuilder request : List.of(get("/api/customer/account"), put("/api/customer/account"),
-				put("/api/customer/phone"), post("/api/customer/account/deletion"), get("/api/customer/anything"))) {
+				put("/api/customer/phone"), post("/api/customer/account/deletion"), get("/api/customer/orders"))) {
 			send(request, limited, "{}").andExpect(status().isUnauthorized())
 					.andExpect(jsonPath("$.code").value("SIGN_IN_REQUIRED"));
 		}

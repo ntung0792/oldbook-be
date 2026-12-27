@@ -20,6 +20,7 @@ import jakarta.validation.constraints.Size;
  *
  * @param idempotencyKey a random value that the browser creates once for each order it reviews
  * @param deliveryFee the fee the customer saw
+ * @param forAccount whether the page said that the order goes to the customer's account. Missing means no.
  */
 record OrderInput(
 		@NotNull UUID idempotencyKey,
@@ -31,7 +32,8 @@ record OrderInput(
 		@NotNull @Size(max = 100) String ward,
 		@NotNull @Size(min = 5, max = 200) String street,
 		@Size(max = 500) String deliveryNote,
-		@NotNull PaymentMethod paymentMethod) {
+		@NotNull PaymentMethod paymentMethod,
+		Boolean forAccount) {
 
 	/** @param price the price the customer saw for one copy */
 	record Item(@NotNull Long bookId, @NotNull @Min(1) @Max(999) Integer quantity, @NotNull Integer price) {
