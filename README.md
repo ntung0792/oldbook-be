@@ -19,6 +19,8 @@ Create the owner account once. It asks for a password of at least 12 characters:
 java -jar target/oldbook-be.jar --spring.profiles.active=local --command=set-owner --username=owner
 ```
 
+To fill the store with sample books, use `--command=reset-demo` instead. See [Sample data](#sample-data-for-the-demo).
+
 On Windows PowerShell, use `.\mvnw.cmd` and put quotes around the `-D` option.
 
 - Health check: <http://localhost:8080/api/health>
@@ -54,11 +56,27 @@ largest allowed photos were processed without problems.
 Run the `set-owner` command again, with the same or a new username. It replaces the password and signs out every
 session. To run it without a terminal, put the password in the `OWNER_PASSWORD` environment variable.
 
+## Sample data for the demo
+
+This command puts a demo store back to its first state, and also fills a new one:
+
+```sh
+java -jar target/oldbook-be.jar --spring.profiles.active=local --command=reset-demo --username=owner
+```
+
+**It deletes all orders, books, uploads and settings**, adds the sample data, sets the owner's username and password,
+and signs out every session. The password is given as for `set-owner`. The server can keep running. The command
+refuses to work on a real store.
+
+The sample books are in `src/main/resources/demo`. Their covers were drawn for this project, and the contact details
+are made up.
+
 ## Where things are
 
 Each business area has its own package under `com.oldbook`: `store`, `owner`, `catalog`, `photo` and `order`. The
-`common` package has the shared error format and request log. The rules for changing an order are in
-`order/Order.java`. Database changes are in `src/main/resources/db/migration`, named by date and time.
+`demo` package has the sample data and the reset. The `common` package has the shared error format and request log.
+The rules for changing an order are in `order/Order.java`. Database changes are in `src/main/resources/db/migration`,
+named by date and time.
 
 ## Rules for this code
 

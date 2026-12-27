@@ -64,9 +64,13 @@ public class OwnerService {
 		return jdbc.sql("SELECT username, password_hash FROM owner").query(Owner.class).optional().orElse(nobody);
 	}
 
-	private String hash(String password) {
+	static boolean isAllowed(String password) {
 		// BCrypt reads at most 72 bytes. Vietnamese letters can take up to 3 bytes each.
-		if (password.length() < 12 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+		return password.length() >= 12 && password.getBytes(StandardCharsets.UTF_8).length <= 72;
+	}
+
+	private String hash(String password) {
+		if (!isAllowed(password)) {
 			throw ApiException.invalid("newPassword", "LENGTH");
 		}
 		return encoder.encode(password);

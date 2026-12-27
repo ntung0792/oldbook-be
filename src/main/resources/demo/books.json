@@ -1,0 +1,564 @@
+[
+  {
+    "title": "Nhà giả kim",
+    "author": "Paulo Coelho",
+    "category": "Văn học nước ngoài",
+    "condition": "GOOD",
+    "conditionNotes": "Bìa trước có vết xước nhỏ ở góc dưới. Ruột sách sạch, không ghi chú.",
+    "price": 55000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2018,
+    "description": "Hành trình của cậu bé chăn cừu Santiago đi tìm kho báu và lắng nghe trái tim mình.",
+    "photos": [
+      "01-front.webp",
+      "01-spine.webp",
+      "01-inside.webp"
+    ]
+  },
+  {
+    "title": "Cho tôi xin một vé đi tuổi thơ",
+    "author": "Nguyễn Nhật Ánh",
+    "category": "Văn học Việt Nam",
+    "condition": "LIKE_NEW",
+    "conditionNotes": null,
+    "price": 62000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2020,
+    "description": "Những trò nghịch ngợm và câu hỏi ngây ngô của tuổi lên tám, kể lại bằng giọng văn hóm hỉnh.",
+    "photos": [
+      "02-front.webp",
+      "02-inside.webp"
+    ]
+  },
+  {
+    "title": "Dế Mèn phiêu lưu ký",
+    "author": "Tô Hoài",
+    "category": "Thiếu nhi",
+    "condition": "GOOD",
+    "conditionNotes": "Gáy sách hơi phai màu.",
+    "price": 45000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2016,
+    "description": "Chuyến phiêu lưu của chú Dế Mèn, từ những lỗi lầm đầu đời đến tình bạn với Dế Trũi.",
+    "photos": [
+      "03-front.webp",
+      "03-spine.webp"
+    ]
+  },
+  {
+    "title": "Số đỏ",
+    "author": "Vũ Trọng Phụng",
+    "category": "Văn học Việt Nam",
+    "condition": "FAIR",
+    "conditionNotes": "Bìa sờn ở các cạnh, vài trang đầu ố nhẹ.",
+    "price": 38000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2011,
+    "description": "Tiểu thuyết trào phúng về sự thăng tiến khó tin của Xuân Tóc Đỏ.",
+    "photos": [
+      "04-front.webp",
+      "04-spine.webp",
+      "04-inside.webp"
+    ]
+  },
+  {
+    "title": "Việt Nam sử lược",
+    "author": "Trần Trọng Kim",
+    "category": "Lịch sử",
+    "condition": "GOOD",
+    "conditionNotes": "Có tên chủ cũ viết bằng bút chì ở trang đầu.",
+    "price": 120000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2015,
+    "description": "Cuốn thông sử Việt Nam viết bằng chữ quốc ngữ, trình bày rõ ràng và dễ theo dõi.",
+    "photos": [
+      "05-front.webp",
+      "05-spine.webp",
+      "05-inside.webp"
+    ]
+  },
+  {
+    "title": "Hoàng tử bé",
+    "author": "Antoine de Saint-Exupéry",
+    "category": "Văn học nước ngoài",
+    "condition": "LIKE_NEW",
+    "conditionNotes": null,
+    "price": 58000,
+    "quantity": 2,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2021,
+    "description": "Cuộc gặp gỡ giữa người phi công và cậu bé đến từ một hành tinh nhỏ xíu.",
+    "photos": [
+      "06-front.webp"
+    ]
+  },
+  {
+    "title": "Truyện Kiều",
+    "author": "Nguyễn Du",
+    "category": "Văn học Việt Nam",
+    "condition": "WORN",
+    "conditionNotes": "Giấy ố vàng, gáy đã dán lại bằng băng keo trong. Có gạch chân ở khoảng mười trang. Đủ trang.",
+    "price": 30000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 1995,
+    "description": "Truyện thơ lục bát kể về cuộc đời mười lăm năm lưu lạc của Thúy Kiều.",
+    "photos": [
+      "07-front.webp",
+      "07-spine.webp",
+      "07-inside.webp"
+    ]
+  },
+  {
+    "title": "Lược sử thời gian",
+    "author": "Stephen Hawking",
+    "category": "Khoa học",
+    "condition": "GOOD",
+    "conditionNotes": null,
+    "price": 85000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2017,
+    "description": "Vũ trụ bắt đầu thế nào và sẽ đi về đâu, giải thích cho người đọc phổ thông.",
+    "photos": [
+      "08-front.webp"
+    ]
+  },
+  {
+    "title": "Tắt đèn",
+    "author": "Ngô Tất Tố",
+    "category": "Văn học Việt Nam",
+    "condition": "FAIR",
+    "conditionNotes": "Bìa có nếp gấp dọc, góc trên bên phải bị quăn.",
+    "price": 35000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2009,
+    "description": "Câu chuyện của chị Dậu trong những ngày sưu thuế ngặt nghèo.",
+    "photos": [
+      "09-front.webp",
+      "09-inside.webp"
+    ]
+  },
+  {
+    "title": "Đất rừng phương Nam",
+    "author": "Đoàn Giỏi",
+    "category": "Thiếu nhi",
+    "condition": "GOOD",
+    "conditionNotes": null,
+    "price": 52000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2019,
+    "description": "Cậu bé An lưu lạc qua sông nước, rừng tràm và những phiên chợ miền Nam.",
+    "photos": [
+      "10-front.webp"
+    ]
+  },
+  {
+    "title": "Mắt biếc",
+    "author": "Nguyễn Nhật Ánh",
+    "category": "Văn học Việt Nam",
+    "condition": "FAIR",
+    "conditionNotes": "Vài trang có vết nước đã khô ở mép dưới, không ảnh hưởng phần chữ.",
+    "price": 48000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2013,
+    "description": "Mối tình lặng lẽ của Ngạn dành cho Hà Lan, cô bạn có đôi mắt biếc ở làng Đo Đo.",
+    "photos": [
+      "11-front.webp"
+    ]
+  },
+  {
+    "title": "Chí Phèo",
+    "author": "Nam Cao",
+    "category": "Văn học Việt Nam",
+    "condition": "WORN",
+    "conditionNotes": "Bìa rách khoảng 2 cm ở mép, giấy ố vàng, có ghi chú bút bi ở nhiều trang. Đủ trang.",
+    "price": 28000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 1998,
+    "description": "Tập truyện ngắn, trong đó có bi kịch của Chí Phèo ở làng Vũ Đại.",
+    "photos": [
+      "12-front.webp",
+      "12-spine.webp",
+      "12-inside.webp"
+    ]
+  },
+  {
+    "title": "Đắc nhân tâm",
+    "author": "Dale Carnegie",
+    "category": "Kỹ năng sống",
+    "condition": "FAIR",
+    "conditionNotes": "Bìa sờn, có vài dòng tô bút dạ quang.",
+    "price": 40000,
+    "quantity": 0,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2012,
+    "description": "Những lời khuyên về cách lắng nghe và cư xử để được người khác quý mến.",
+    "photos": [
+      "13-front.webp"
+    ]
+  },
+  {
+    "title": "Vợ nhặt",
+    "author": "Kim Lân",
+    "category": "Văn học Việt Nam",
+    "condition": "GOOD",
+    "conditionNotes": null,
+    "price": 42000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2014,
+    "description": "Tập truyện ngắn về tình người trong những ngày đói kém.",
+    "photos": [
+      "14-front.webp"
+    ]
+  },
+  {
+    "title": "Gió lạnh đầu mùa",
+    "author": "Thạch Lam",
+    "category": "Văn học Việt Nam",
+    "condition": "LIKE_NEW",
+    "conditionNotes": null,
+    "price": 56000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2020,
+    "description": "Những truyện ngắn nhẹ nhàng về buổi giao mùa và lòng trắc ẩn của trẻ nhỏ.",
+    "photos": [
+      "15-front.webp"
+    ]
+  },
+  {
+    "title": "Vang bóng một thời",
+    "author": "Nguyễn Tuân",
+    "category": "Văn học Việt Nam",
+    "condition": "GOOD",
+    "conditionNotes": "Gáy có một vết gấp mờ.",
+    "price": 60000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2017,
+    "description": "Những thú chơi tao nhã của một thời đã qua: thư pháp, thưởng trà, thả thơ.",
+    "photos": [
+      "16-front.webp"
+    ]
+  },
+  {
+    "title": "Bước đường cùng",
+    "author": "Nguyễn Công Hoan",
+    "category": "Văn học Việt Nam",
+    "condition": "WORN",
+    "conditionNotes": "Mất bìa sau, giấy ố và giòn ở mép. Phần truyện còn đủ trang.",
+    "price": 25000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 1994,
+    "description": "Số phận anh Pha và người nông dân trước nạn cường hào.",
+    "photos": [
+      "17-front.webp",
+      "17-inside.webp"
+    ]
+  },
+  {
+    "title": "Nỗi buồn chiến tranh",
+    "author": "Bảo Ninh",
+    "category": "Văn học Việt Nam",
+    "condition": "GOOD",
+    "conditionNotes": null,
+    "price": 72000,
+    "quantity": 2,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2016,
+    "description": "Ký ức chiến tranh và tình yêu dang dở của người lính tên Kiên.",
+    "photos": [
+      "18-front.webp"
+    ]
+  },
+  {
+    "title": "Cánh đồng bất tận",
+    "author": "Nguyễn Ngọc Tư",
+    "category": "Văn học Việt Nam",
+    "condition": "LIKE_NEW",
+    "conditionNotes": null,
+    "price": 65000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2021,
+    "description": "Truyện vừa về hai chị em theo cha chăn vịt trên những cánh đồng miền Tây.",
+    "photos": [
+      "19-front.webp"
+    ]
+  },
+  {
+    "title": "Những ngày thơ ấu",
+    "author": "Nguyên Hồng",
+    "category": "Văn học Việt Nam",
+    "condition": "FAIR",
+    "conditionNotes": "Bìa phai màu, có con dấu của một thư viện cũ ở trang đầu.",
+    "price": 32000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2006,
+    "description": "Hồi ký về tuổi thơ thiếu thốn tình thương của nhà văn.",
+    "photos": [
+      "20-front.webp",
+      "20-inside.webp"
+    ]
+  },
+  {
+    "title": "Ông già và biển cả",
+    "author": "Ernest Hemingway",
+    "category": "Văn học nước ngoài",
+    "condition": "GOOD",
+    "conditionNotes": null,
+    "price": 48000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2018,
+    "description": "Ông lão đánh cá Santiago một mình đối đầu với con cá kiếm khổng lồ.",
+    "photos": [
+      "21-front.webp"
+    ]
+  },
+  {
+    "title": "Không gia đình",
+    "author": "Hector Malot",
+    "category": "Văn học nước ngoài",
+    "condition": "FAIR",
+    "conditionNotes": "Góc bìa bị quăn, mép giấy ố đều.",
+    "price": 68000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2010,
+    "description": "Cậu bé Rémi rong ruổi khắp nước Pháp cùng gánh xiếc của cụ Vitalis.",
+    "photos": [
+      "22-front.webp"
+    ]
+  },
+  {
+    "title": "Rừng Na Uy",
+    "author": "Haruki Murakami",
+    "category": "Văn học nước ngoài",
+    "condition": "LIKE_NEW",
+    "conditionNotes": null,
+    "price": 95000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2022,
+    "description": "Toru Watanabe nhớ lại tuổi trẻ, những mất mát và tình yêu ở Tokyo.",
+    "photos": [
+      "23-front.webp"
+    ]
+  },
+  {
+    "title": "Bắt trẻ đồng xanh",
+    "author": "J. D. Salinger",
+    "category": "Văn học nước ngoài",
+    "condition": "GOOD",
+    "conditionNotes": "Có chữ ký của chủ cũ ở trang lót.",
+    "price": 54000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2017,
+    "description": "Ba ngày lang thang ở New York của Holden Caulfield sau khi rời trường.",
+    "photos": [
+      "24-front.webp"
+    ]
+  },
+  {
+    "title": "Giết con chim nhại",
+    "author": "Harper Lee",
+    "category": "Văn học nước ngoài",
+    "condition": "GOOD",
+    "conditionNotes": null,
+    "price": 78000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2019,
+    "description": "Cô bé Scout kể về phiên tòa làm thay đổi thị trấn nhỏ của mình.",
+    "photos": [
+      "25-front.webp"
+    ]
+  },
+  {
+    "title": "Kính vạn hoa",
+    "author": "Nguyễn Nhật Ánh",
+    "category": "Thiếu nhi",
+    "condition": "GOOD",
+    "conditionNotes": "Ba bản cùng tình trạng, bìa có vết xước nhẹ.",
+    "price": 35000,
+    "quantity": 3,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2015,
+    "description": "Những chuyện vui của bộ ba Quý ròm, Tiểu Long và nhỏ Hạnh.",
+    "photos": [
+      "26-front.webp"
+    ]
+  },
+  {
+    "title": "Góc sân và khoảng trời",
+    "author": "Trần Đăng Khoa",
+    "category": "Thiếu nhi",
+    "condition": "FAIR",
+    "conditionNotes": "Có hình vẽ bút chì của trẻ em ở hai trang.",
+    "price": 30000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2008,
+    "description": "Tập thơ thiếu nhi về góc sân, vườn cây và những con vật quen thuộc.",
+    "photos": [
+      "27-front.webp"
+    ]
+  },
+  {
+    "title": "Những tấm lòng cao cả",
+    "author": "Edmondo De Amicis",
+    "category": "Thiếu nhi",
+    "condition": "LIKE_NEW",
+    "conditionNotes": null,
+    "price": 50000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2021,
+    "description": "Nhật ký một năm học của cậu bé Enrico, với những câu chuyện về lòng tốt.",
+    "photos": [
+      "28-front.webp"
+    ]
+  },
+  {
+    "title": "Đại Việt sử ký toàn thư",
+    "author": "Ngô Sĩ Liên",
+    "category": "Lịch sử",
+    "condition": "LIKE_NEW",
+    "conditionNotes": "Còn hộp giấy đi kèm.",
+    "price": 250000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2020,
+    "description": "Bộ quốc sử lớn của nước ta, bản in một tập, bìa cứng.",
+    "photos": [
+      "29-front.webp",
+      "29-spine.webp",
+      "29-inside.webp"
+    ]
+  },
+  {
+    "title": "Lịch triều hiến chương loại chí",
+    "author": "Phan Huy Chú",
+    "category": "Lịch sử",
+    "condition": "FAIR",
+    "conditionNotes": "Bìa cứng bị trầy, gáy hơi lỏng.",
+    "price": 180000,
+    "quantity": 1,
+    "visible": false,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2007,
+    "description": "Bộ sách khảo cứu về phép tắc, địa lý và nhân vật các triều đại.",
+    "photos": [
+      "30-front.webp",
+      "30-spine.webp"
+    ]
+  },
+  {
+    "title": "Việt Nam văn hóa sử cương",
+    "author": "Đào Duy Anh",
+    "category": "Lịch sử",
+    "condition": "GOOD",
+    "conditionNotes": null,
+    "price": 88000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2014,
+    "description": "Khái quát về đời sống kinh tế, xã hội và tinh thần của người Việt.",
+    "photos": [
+      "31-front.webp"
+    ]
+  },
+  {
+    "title": "Vũ trụ",
+    "author": "Carl Sagan",
+    "category": "Khoa học",
+    "condition": "LIKE_NEW",
+    "conditionNotes": null,
+    "price": 135000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2021,
+    "description": "Hành trình khám phá các hành tinh, các vì sao và vị trí của con người.",
+    "photos": [
+      "32-front.webp"
+    ]
+  },
+  {
+    "title": "Nguồn gốc các loài",
+    "author": "Charles Darwin",
+    "category": "Khoa học",
+    "condition": "GOOD",
+    "conditionNotes": "Có vài dòng gạch chân bằng bút chì.",
+    "price": 110000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2016,
+    "description": "Công trình đặt nền móng cho thuyết tiến hóa bằng chọn lọc tự nhiên.",
+    "photos": [
+      "33-front.webp"
+    ]
+  },
+  {
+    "title": "Tôi tài giỏi, bạn cũng thế!",
+    "author": "Adam Khoo",
+    "category": "Kỹ năng sống",
+    "condition": "GOOD",
+    "conditionNotes": null,
+    "price": 59000,
+    "quantity": 1,
+    "visible": true,
+    "publisher": "Nhà xuất bản Mẫu",
+    "publishedYear": 2018,
+    "description": "Các phương pháp học tập, ghi nhớ và đặt mục tiêu dành cho học sinh.",
+    "photos": [
+      "34-front.webp"
+    ]
+  }
+]
