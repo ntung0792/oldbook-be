@@ -101,7 +101,7 @@ class DemoReset {
 		// Requests that are being handled finish first, and new ones wait until the sample data is back. Placing an
 		// order uses the tables in the same sequence, so those two never block each other.
 		jdbc.sql("""
-				LOCK TABLE orders, order_item, order_event, attempt, store_setting, book, category, book_photo
+				LOCK TABLE customer, orders, order_item, order_event, attempt, store_setting, book, category, book_photo
 				IN ACCESS EXCLUSIVE MODE
 				""").update();
 		// All other photos become old enough for the clean-up, which also deletes their files.
@@ -109,7 +109,7 @@ class DemoReset {
 				UPDATE book_photo SET book_id = NULL, position = NULL, created_at = '-infinity'
 				WHERE id NOT IN (:new)
 				""").param("new", newPhotos).update();
-		for (String table : List.of("order_event", "order_item", "orders", "attempt", "book", "category")) {
+		for (String table : List.of("order_event", "order_item", "orders", "customer", "attempt", "book", "category")) {
 			jdbc.sql("DELETE FROM " + table).update();
 		}
 		// The sample books keep the same numbers, so links and carts from before the reset still work.

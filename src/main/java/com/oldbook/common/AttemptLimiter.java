@@ -10,13 +10,15 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Limits how often a visitor can fail or place an order. */
+/** Limits how often a visitor can fail, register or place an order. */
 @Component
 public class AttemptLimiter {
 
 	/** What is counted. Each kind has its own count, so failures of one kind never block another. */
 	public enum Kind {
-		OWNER_SIGN_IN(5, 15), LOOKUP(5, 15), ORDER(5, 60);
+		OWNER_SIGN_IN(5, 15), LOOKUP(5, 15), ORDER(5, 60), REGISTRATION(5, 60), CUSTOMER_SIGN_IN(5, 15),
+		/** Failed sign-ins for one phone number, from any visitor. */
+		CUSTOMER_PHONE(20, 60);
 
 		private final int limit;
 		private final int minutes;
@@ -91,20 +93,35 @@ public class AttemptLimiter {
 	/** Counts an order that is being placed. It does not count when the transaction fails. */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public void countOrder(String visitorId) {
+		if (isUsedUp(Kind.ORDER, visitorId)) {
+			throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_ORDERS");
+		}
+		record(Kind.ORDER, visitorId);
+	}
+
+	/** Counts every attempt, whether it succeeds or not. Do not call this inside a transaction. */
+	public void count(Kind kind, String visitorId) {
+		transaction.executeWithoutResult(status -> {
+			lock(kind + visitorId);
+			if (isUsedUp(kind, visitorId)) {
+				throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_ATTEMPTS");
+			}
+			record(kind, visitorId);
+		});
+	}
+
+	private boolean isUsedUp(Kind kind, String visitorId) {
 		int recent = jdbc.sql("""
 				SELECT count(*) FROM attempt
 				WHERE kind = :kind AND visitor_id = :visitor
 				  AND created_at > now() - make_interval(mins => :minutes)
 				""")
-				.param("kind", Kind.ORDER.name())
+				.param("kind", kind.name())
 				.param("visitor", visitorId)
-				.param("minutes", Kind.ORDER.minutes)
+				.param("minutes", kind.minutes)
 				.query(Integer.class)
 				.single();
-		if (recent >= Kind.ORDER.limit) {
-			throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_ORDERS");
-		}
-		record(Kind.ORDER, visitorId);
+		return recent >= kind.limit;
 	}
 
 	private void lock(String key) {
