@@ -78,8 +78,9 @@ are made up.
 
 ## Where things are
 
-Each business area has its own package under `com.oldbook`: `store`, `owner`, `catalog`, `photo` and `order`. The
-`demo` package has the sample data and the reset. The `common` package has the shared error format and request log.
+Each business area has its own package under `com.oldbook`: `store`, `owner`, `customer`, `catalog`, `photo` and
+`order`. The `demo` package has the sample data and the reset. The `common` package has the shared error format,
+request log, sessions, passwords and attempt limits.
 The rules for changing an order are in `order/Order.java`. Database changes are in `src/main/resources/db/migration`,
 named by date and time.
 
@@ -88,6 +89,8 @@ named by date and time.
 - Every error response has a fixed `code`, and `fields` when input is wrong. The website turns codes into messages.
 - Every address under `/api/admin` needs a session with the role `OWNER`. The owner and customers have separate
   cookies, `owner-session` and `customer-session`. The address decides which one counts.
+- Everything under `/api/customer` needs a session with the role `CUSTOMER`, except registration and
+  `/api/customer/session`.
 - Every change needs the `XSRF-TOKEN` cookie repeated in the `X-XSRF-TOKEN` header.
 - Logs never contain request bodies, cookies, network addresses, search terms or order codes.
 - This repository is public. Never commit secrets, real personal details or production settings.

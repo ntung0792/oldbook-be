@@ -1,13 +1,10 @@
 package com.oldbook.owner;
 
-import java.nio.charset.StandardCharsets;
-
 import com.oldbook.common.ApiException;
+import com.oldbook.common.Passwords;
 import com.oldbook.common.Sessions;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,12 +20,12 @@ public class OwnerService {
 
 	private final JdbcClient jdbc;
 	private final Sessions sessions;
-	private final PasswordEncoder encoder = new BCryptPasswordEncoder(12);
-	private final Owner nobody = new Owner("", encoder.encode("nobody"));
+	private final Passwords passwords;
 
-	OwnerService(JdbcClient jdbc, Sessions sessions) {
+	OwnerService(JdbcClient jdbc, Sessions sessions, Passwords passwords) {
 		this.jdbc = jdbc;
 		this.sessions = sessions;
+		this.passwords = passwords;
 	}
 
 	String username() {
@@ -38,14 +35,14 @@ public class OwnerService {
 	/** Fails in the same way, and takes the same time, whichever detail is wrong. */
 	void checkSignIn(String username, String password) {
 		Owner owner = find();
-		boolean passwordMatches = encoder.matches(password, owner.passwordHash());
-		if (owner == nobody || !passwordMatches || !owner.username().equals(username)) {
+		boolean passwordMatches = passwords.matches(password, owner.passwordHash());
+		if (!passwordMatches || !owner.username().equals(username)) {
 			throw new ApiException(HttpStatus.UNAUTHORIZED, "SIGN_IN_FAILED");
 		}
 	}
 
 	void checkCurrentPassword(String password) {
-		if (!encoder.matches(password, find().passwordHash())) {
+		if (!passwords.matches(password, find().passwordHash())) {
 			throw ApiException.invalid("currentPassword", "INCORRECT");
 		}
 	}
@@ -70,19 +67,20 @@ public class OwnerService {
 		sessions.endAll(SESSION_NAME);
 	}
 
+	/** Before the owner account exists, there is no password that matches. */
 	private Owner find() {
-		return jdbc.sql("SELECT username, password_hash FROM owner").query(Owner.class).optional().orElse(nobody);
+		return jdbc.sql("SELECT username, password_hash FROM owner").query(Owner.class).optional()
+				.orElse(new Owner("", null));
 	}
 
 	static boolean isAllowed(String password) {
-		// BCrypt reads at most 72 bytes. Vietnamese letters can take up to 3 bytes each.
-		return password.length() >= 12 && password.getBytes(StandardCharsets.UTF_8).length <= 72;
+		return Passwords.hasLength(password, 12);
 	}
 
 	private String hash(String password) {
 		if (!isAllowed(password)) {
 			throw ApiException.invalid("newPassword", "LENGTH");
 		}
-		return encoder.encode(password);
+		return passwords.hash(password);
 	}
 }

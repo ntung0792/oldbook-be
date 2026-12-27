@@ -106,10 +106,14 @@ class DemoResetTest {
 			Cookie session = signIn("someone", "another password").andExpect(status().isOk())
 					.andReturn().getResponse().getCookie("owner-session");
 			mvc.perform(get("/api/admin/session").cookie(session)).andExpect(status().isOk());
+			Cookie customer = register().andExpect(status().isCreated())
+					.andReturn().getResponse().getCookie("customer-session");
+			jdbc.sql("UPDATE orders SET customer_id = (SELECT id FROM customer)").update();
 
 			resetWhileARequestUsesTheTablesInAnotherSequence();
 
-			for (String table : List.of("orders", "order_item", "order_event", "attempt", "spring_session")) {
+			for (String table : List.of("orders", "order_item", "order_event", "attempt", "customer",
+					"spring_session")) {
 				assertThat(number("SELECT count(*) FROM " + table)).as(table).isZero();
 			}
 			// The numbers of the books are the same too.
@@ -121,6 +125,8 @@ class DemoResetTest {
 			assertThat(oldFiles).noneMatch(Files::exists);
 
 			mvc.perform(get("/api/admin/session").cookie(session)).andExpect(status().isUnauthorized());
+			mvc.perform(get("/api/customer/session").cookie(customer))
+					.andExpect(jsonPath("$.signedIn").value(false));
 			signIn("someone", "another password").andExpect(status().isUnauthorized());
 			signIn(OWNER.username(), OWNER.password()).andExpect(status().isOk());
 		}
@@ -218,7 +224,7 @@ class DemoResetTest {
 		/** Everything the store keeps, except uploads that no book uses. */
 		String snapshot() {
 			return List.of("book", "category", "orders", "order_item", "order_event", "store_setting", "owner",
-					"spring_session").stream().map(this::snapshot).collect(Collectors.joining("\n"))
+					"customer", "spring_session").stream().map(this::snapshot).collect(Collectors.joining("\n"))
 					+ jdbc.sql("SELECT count(*) FROM book_photo WHERE book_id IS NOT NULL").query(String.class).single();
 		}
 
@@ -255,6 +261,11 @@ class DemoResetTest {
 			byte[] photo = new ClassPathResource("photos/red-blue.webp").getContentAsByteArray();
 			mvc.perform(multipart("/api/admin/photos").file(new MockMultipartFile("file", photo))
 					.with(user("owner").roles("OWNER")).with(csrf())).andExpect(status().is2xxSuccessful());
+		}
+
+		ResultActions register() throws Exception {
+			return mvc.perform(post("/api/customer/account").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+					.content("{\"name\":\"Mẫu\",\"phone\":\"0900000123\",\"password\":\"a long password\"}"));
 		}
 
 		ResultActions signIn(String username, String password) throws Exception {

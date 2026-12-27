@@ -3,6 +3,7 @@ package com.oldbook.order;
 import java.util.List;
 import java.util.UUID;
 
+import com.oldbook.common.PhoneNumber;
 import com.oldbook.common.Text;
 import com.oldbook.store.PaymentMethod;
 import jakarta.validation.Valid;

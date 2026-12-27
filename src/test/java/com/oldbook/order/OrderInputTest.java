@@ -2,6 +2,7 @@ package com.oldbook.order;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.oldbook.common.PhoneNumber;
 import com.oldbook.store.StoreMode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
