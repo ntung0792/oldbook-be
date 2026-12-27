@@ -31,7 +31,10 @@ record FoundOrder(@NotNull String code, @NotNull Instant placedAt, @NotNull Orde
 
 	/** "Nguyễn Thị Mẫu" becomes "N••••• T•• M••". */
 	static String hideName(String name) {
-		return Arrays.stream(name.split("(?U)\\s+")).map(FoundOrder::hidePart).collect(Collectors.joining(" "));
+		return Arrays.stream(name.split("(?U)\\s+"))
+				.filter(part -> !part.isEmpty())
+				.map(FoundOrder::hidePart)
+				.collect(Collectors.joining(" "));
 	}
 
 	private static String hidePart(String part) {

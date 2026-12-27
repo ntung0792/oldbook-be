@@ -59,6 +59,13 @@ class OrderLookupTest extends OrderTestBase {
 	}
 
 	@Test
+	void findsAnOrderWhoseNameWasPastedWithSpecialSpaces() throws Exception {
+		String code = code(place(order(book("A", 50000, 1), 1, 50000)
+				.with("recipientName", "\"\u00a0Nguyễn\u00a0Mẫu\u00a0\"")));
+		lookup(code, PHONE).andExpect(status().isOk()).andExpect(jsonPath("$.recipientName").value("N••••• M••"));
+	}
+
+	@Test
 	void givesTheSameAnswerForEveryFailure() throws Exception {
 		String code = placeOrder("CASH_ON_DELIVERY");
 		for (ResultActions answer : List.of(lookup(code, "0900000124"), lookup("DEMO-AAAAAAAA", PHONE),
