@@ -7,3 +7,8 @@ spring:
 
 store:
   mode: ${STORE_MODE:demo}
+
+visitor:
+  key: local-only-key-for-development-use
+
+secure-cookies: false
