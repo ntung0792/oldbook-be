@@ -33,4 +33,12 @@ class OrderEvent {
 		this.type = type;
 		this.createdAt = createdAt;
 	}
+
+	Type getType() {
+		return type;
+	}
+
+	Instant getCreatedAt() {
+		return createdAt;
+	}
 }

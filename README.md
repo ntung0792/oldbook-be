@@ -56,8 +56,9 @@ session. To run it without a terminal, put the password in the `OWNER_PASSWORD` 
 
 ## Where things are
 
-Each business area has its own package under `com.oldbook`, for example `store`, `owner`, `catalog` and `photo`. The `common` package has the
-shared error format and request log. Database changes are in `src/main/resources/db/migration`, named by date and time.
+Each business area has its own package under `com.oldbook`: `store`, `owner`, `catalog`, `photo` and `order`. The
+`common` package has the shared error format and request log. The rules for changing an order are in
+`order/Order.java`. Database changes are in `src/main/resources/db/migration`, named by date and time.
 
 ## Rules for this code
 
