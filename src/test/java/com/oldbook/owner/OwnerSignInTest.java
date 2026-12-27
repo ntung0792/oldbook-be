@@ -196,7 +196,7 @@ class OwnerSignInTest {
 	}
 
 	private Cookie signedInSession() throws Exception {
-		return signIn("chutiem", PASSWORD).andExpect(status().isOk()).andReturn().getResponse().getCookie("session");
+		return signIn("chutiem", PASSWORD).andExpect(status().isOk()).andReturn().getResponse().getCookie("owner-session");
 	}
 
 	private ResultActions changePassword(Cookie session, String current, String replacement) throws Exception {

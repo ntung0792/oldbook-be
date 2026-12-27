@@ -77,11 +77,11 @@ class DemoResetTest {
 		private void assertTheOwnerCouldSaveEveryBook() throws Exception {
 			for (long id : jdbc.sql("SELECT id FROM book").query(Long.class).list()) {
 				Map<String, Object> book = JsonPath.read(content(mvc.perform(
-						get("/api/admin/books/{id}", id).with(user("owner")))), "$");
+						get("/api/admin/books/{id}", id).with(user("owner").roles("OWNER")))), "$");
 				List<Map<String, Object>> photos = JsonPath.read(book, "$.photos");
 				book.put("photoIds", photos.stream().map(photo -> photo.get("id")).toList());
 				book.put("loadedQuantity", book.get("quantity"));
-				mvc.perform(put("/api/admin/books/{id}", id).with(user("owner")).with(csrf())
+				mvc.perform(put("/api/admin/books/{id}", id).with(user("owner").roles("OWNER")).with(csrf())
 						.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(book)))
 						.andExpect(status().is2xxSuccessful());
 			}
@@ -104,7 +104,7 @@ class DemoResetTest {
 			jdbc.sql("INSERT INTO category (name) VALUES ('Added')").update();
 			jdbc.sql("UPDATE store_setting SET name = 'Changed', phone = NULL, delivery_fee = NULL").update();
 			Cookie session = signIn("someone", "another password").andExpect(status().isOk())
-					.andReturn().getResponse().getCookie("session");
+					.andReturn().getResponse().getCookie("owner-session");
 			mvc.perform(get("/api/admin/session").cookie(session)).andExpect(status().isOk());
 
 			resetWhileARequestUsesTheTablesInAnotherSequence();
@@ -254,7 +254,7 @@ class DemoResetTest {
 		void upload() throws Exception {
 			byte[] photo = new ClassPathResource("photos/red-blue.webp").getContentAsByteArray();
 			mvc.perform(multipart("/api/admin/photos").file(new MockMultipartFile("file", photo))
-					.with(user("owner")).with(csrf())).andExpect(status().is2xxSuccessful());
+					.with(user("owner").roles("OWNER")).with(csrf())).andExpect(status().is2xxSuccessful());
 		}
 
 		ResultActions signIn(String username, String password) throws Exception {

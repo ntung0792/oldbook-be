@@ -434,7 +434,7 @@ class OwnerOrdersTest extends OrderTestBase {
 
 	private static MockHttpServletRequestBuilder ownerRequest(String method, String path, String body) {
 		var request = MockMvcRequestBuilders.request(HttpMethod.valueOf(method), "/api/admin/orders" + path)
-				.with(user("owner")).with(csrf());
+				.with(user("owner").roles("OWNER")).with(csrf());
 		return body == null ? request : request.contentType(MediaType.APPLICATION_JSON).content(body);
 	}
 

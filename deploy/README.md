@@ -80,8 +80,8 @@ HTTPS_PORT=127.0.0.1:8444
 ```
 
 This store opens at <http://localhost:8081>. The two stores share nothing: each has its own database, photos, owner
-account, secrets and settings. Browsers do keep one sign-in for all ports of `localhost`, so use a private window for
-the second store. On the internet, give a real store its own server.
+account, secrets and settings. Browsers do keep one owner sign-in and one customer sign-in for all ports of
+`localhost`, so use a private window for the second store. On the internet, give a real store its own server.
 
 ## Update and roll back
 
@@ -89,6 +89,8 @@ the second store. On the internet, give a real store its own server.
 2. Build the new images and copy them to the server.
 3. Write down the old `SERVER_VERSION` and `WEBSITE_VERSION` in `.env`, then replace them with the new ones.
 4. Run `docker compose up -d --wait`. The store is away for up to a minute. Database changes run by themselves.
+
+After the update that adds customer accounts, the owner has to sign in again once.
 
 To roll back, put the old versions back in `.env` and run the same command. The older server also works with the newer
 database, unless the notes of an update say otherwise. In that case, restore the backup from step 1.
@@ -101,8 +103,8 @@ If `compose.yaml` or a script changed as well, copy the new files into the folde
 docker compose run --rm api --command=set-owner --username=owner
 ```
 
-This replaces the username and the password, and signs out every session. In a demo, change the password in `.env`
-instead and run the weekly reset by hand. Otherwise the next reset brings the old password back.
+This replaces the username and the password, and signs out the owner everywhere. In a demo, change the
+password in `.env` instead and run the weekly reset by hand. Otherwise the next reset brings the old password back.
 
 ## Reset the demo every week
 

@@ -134,7 +134,7 @@ class StoreSettingsTest {
 
 		@Test
 		void namesEveryInvalidField() throws Exception {
-			mvc.perform(put("/api/admin/settings").with(user("owner")).with(csrf())
+			mvc.perform(put("/api/admin/settings").with(user("owner").roles("OWNER")).with(csrf())
 					.contentType(MediaType.APPLICATION_JSON)
 					.content("""
 							{"name":" ","phone":"call me","email":"none","bank":{"accountNumber":"1;2"}}"""))
@@ -150,11 +150,11 @@ class StoreSettingsTest {
 		}
 
 		ResultActions settings() throws Exception {
-			return mvc.perform(get("/api/admin/settings").with(user("owner"))).andExpect(status().isOk());
+			return mvc.perform(get("/api/admin/settings").with(user("owner").roles("OWNER"))).andExpect(status().isOk());
 		}
 
 		ResultActions save(String fee, String bank) throws Exception {
-			return mvc.perform(put("/api/admin/settings").with(user("owner")).with(csrf())
+			return mvc.perform(put("/api/admin/settings").with(user("owner").roles("OWNER")).with(csrf())
 					.contentType(MediaType.APPLICATION_JSON)
 					.content("""
 							{"name":" Tiệm A ","phone":"0900 000 000","email":"a@example.com","deliveryFee":%s,"bank":%s}"""

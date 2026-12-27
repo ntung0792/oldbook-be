@@ -3,7 +3,6 @@ package com.oldbook.common;
 import java.io.IOException;
 
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,13 +13,14 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.session.web.http.CookieSerializer;
-import org.springframework.session.web.http.DefaultCookieSerializer;
+import org.springframework.security.web.csrf.CsrfException;
 import tools.jackson.databind.json.JsonMapper;
 
 @Configuration
 @ConditionalOnWebApplication
 class SecurityConfig {
+
+	static final String OWNER_ADDRESSES = "/api/admin/**";
 
 	private final JsonMapper json;
 
@@ -33,30 +33,26 @@ class SecurityConfig {
 		return http
 				.authorizeHttpRequests(requests -> requests
 						.requestMatchers(HttpMethod.POST, "/api/admin/session").permitAll()
-						.requestMatchers("/api/admin/**").authenticated()
+						.requestMatchers(OWNER_ADDRESSES).hasRole("OWNER")
 						.anyRequest().permitAll())
 				// Every change must repeat the XSRF-TOKEN cookie in a header, which other sites cannot do.
 				.csrf(CsrfConfigurer::spa)
 				.exceptionHandling(errors -> errors
 						.authenticationEntryPoint((request, response, e) ->
 								write(response, HttpStatus.UNAUTHORIZED, "SIGN_IN_REQUIRED"))
-						.accessDeniedHandler((request, response, e) ->
-								write(response, HttpStatus.FORBIDDEN, "FORBIDDEN")))
-				// Signing in and out is done by OwnerController, and nothing else may create a session.
+						.accessDeniedHandler((request, response, e) -> {
+							if (e instanceof CsrfException) {
+								write(response, HttpStatus.FORBIDDEN, "FORBIDDEN");
+							}
+							else {
+								// Someone without the right role gets the same answer as someone who is not signed in.
+								write(response, HttpStatus.UNAUTHORIZED, "SIGN_IN_REQUIRED");
+							}
+						}))
+				// Sessions starts every session, and nothing else may create one.
 				.requestCache(AbstractHttpConfigurer::disable)
 				.logout(AbstractHttpConfigurer::disable)
 				.build();
-	}
-
-	@Bean
-	CookieSerializer sessionCookie(@Value("${secure-cookies}") boolean secure) {
-		DefaultCookieSerializer cookie = new DefaultCookieSerializer();
-		cookie.setCookieName("session");
-		cookie.setCookiePath("/api");
-		cookie.setUseHttpOnlyCookie(true);
-		cookie.setUseSecureCookie(secure);
-		cookie.setSameSite("Strict");
-		return cookie;
 	}
 
 	private void write(HttpServletResponse response, HttpStatus status, String code) throws IOException {

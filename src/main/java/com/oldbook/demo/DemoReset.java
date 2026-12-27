@@ -62,6 +62,7 @@ class DemoReset {
 					deleteEverythingExcept(photoIds.stream().flatMap(List::stream).toList());
 					addSampleData(books, photoIds);
 					owners.setOwner(account.username(), account.password());
+					jdbc.sql("DELETE FROM spring_session").update();
 				});
 				return;
 			}
