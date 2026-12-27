@@ -1,0 +1,20 @@
+# The local development database. The password is for this machine only.
+services:
+  db:
+    image: postgres:18
+    command: postgres -c log_error_verbosity=terse
+    environment:
+      POSTGRES_DB: oldbook
+      POSTGRES_USER: oldbook
+      POSTGRES_PASSWORD: local-only
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "oldbook"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  db:
