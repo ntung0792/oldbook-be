@@ -16,11 +16,24 @@ spring:
     properties:
       hibernate.jdbc.time_zone: UTC
 
+  session:
+    timeout: 12h
+    jdbc:
+      initialize-schema: never
+
 store:
   mode: ${STORE_MODE:}
 
+visitor:
+  key: ${VISITOR_KEY:}
+
 server:
   shutdown: graceful
+  # Takes the visitor's address from the web server in front. Tomcat trusts this header only from private addresses.
+  forward-headers-strategy: native
+
+# Session cookies are sent over encrypted connections only.
+secure-cookies: true
 
 management:
   endpoints:

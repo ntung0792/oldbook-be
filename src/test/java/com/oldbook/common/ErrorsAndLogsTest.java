@@ -1,6 +1,7 @@
 package com.oldbook.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -41,7 +42,7 @@ class ErrorsAndLogsTest {
 
 	@Test
 	void namesEveryInvalidField() throws Exception {
-		mvc.perform(post("/api/sample").contentType(MediaType.APPLICATION_JSON)
+		mvc.perform(post("/api/sample").with(csrf()).contentType(MediaType.APPLICATION_JSON)
 				.content("{\"name\":\"\",\"note\":\"too long\"}"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("INVALID_INPUT"))
@@ -60,7 +61,7 @@ class ErrorsAndLogsTest {
 
 	@Test
 	void usesTheSameFormatForOtherErrors() throws Exception {
-		mvc.perform(post("/api/sample").contentType(MediaType.APPLICATION_JSON).content("not json"))
+		mvc.perform(post("/api/sample").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("not json"))
 				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
 		mvc.perform(get("/api/unknown"))
 				.andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
@@ -84,7 +85,7 @@ class ErrorsAndLogsTest {
 					request.setRemoteAddr("203.0.113.7");
 					return request;
 				}));
-		mvc.perform(post("/api/sample").contentType(MediaType.APPLICATION_JSON)
+		mvc.perform(post("/api/sample").with(csrf()).contentType(MediaType.APPLICATION_JSON)
 				.content("{\"name\":\"secret-name\",\"note\":\"secret-note\"}"));
 		assertThat(output).contains("GET /api/sample/{code} 200")
 				.doesNotContainIgnoringCase("secret")

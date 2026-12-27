@@ -12,6 +12,13 @@ docker compose up -d
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
+Create the owner account once. It asks for a password of at least 12 characters:
+
+```sh
+./mvnw -q package -DskipTests
+java -jar target/oldbook-be.jar --spring.profiles.active=local --command=set-owner --username=owner
+```
+
 On Windows PowerShell, use `.\mvnw.cmd` and put quotes around the `-D` option.
 
 - Health check: <http://localhost:8080/api/health>
@@ -32,17 +39,25 @@ Docker must be running, because the tests use a real PostgreSQL.
 | Variable | Meaning |
 |---|---|
 | `STORE_MODE` | `demo` or `real`. Required. The first start saves it in the database, and it cannot be changed afterwards. |
+| `VISITOR_KEY` | A random secret of at least 32 characters. It keeps visitors' network addresses anonymous. Required. |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | The database connection. Required. |
 
 The `local` profile sets all of these for development, in demo mode.
 
+## Forgotten owner password
+
+Run the `set-owner` command again, with the same or a new username. It replaces the password and signs out every
+session. To run it without a terminal, put the password in the `OWNER_PASSWORD` environment variable.
+
 ## Where things are
 
-Each business area has its own package under `com.oldbook`, for example `store`. The `common` package has the
+Each business area has its own package under `com.oldbook`, for example `store` and `owner`. The `common` package has the
 shared error format and request log. Database changes are in `src/main/resources/db/migration`, named by date and time.
 
 ## Rules for this code
 
 - Every error response has a fixed `code`, and `fields` when input is wrong. The website turns codes into messages.
+- Every address under `/api/admin` needs a signed-in owner. Every change needs the `XSRF-TOKEN` cookie repeated in
+  the `X-XSRF-TOKEN` header.
 - Logs never contain request bodies, cookies, network addresses, search terms or order codes.
 - This repository is public. Never commit secrets, real personal details or production settings.
