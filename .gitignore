@@ -40,3 +40,6 @@ target/
 *.iml
 .DS_Store
 Thumbs.db
+
+# Backups of an installation
+/deploy/backups/

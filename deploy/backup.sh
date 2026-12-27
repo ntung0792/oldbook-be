@@ -1,0 +1,21 @@
+#!/bin/sh
+# Saves the database and the photos of this installation in a new folder under backups/.
+set -eu
+cd "$(dirname "$0")"
+umask 077
+
+name=$(date +%Y-%m-%d-%H%M%S)
+folder=backups/$name
+mkdir -p "$folder.unfinished"
+
+# The database comes first. A photo that is removed from a book stays on disk for another day, so every photo in this
+# copy of the database is still there. Sign-in sessions are left out.
+docker compose exec -T db pg_dump -U oldbook -Fc \
+	--exclude-table-data='spring_session*' oldbook > "$folder.unfinished/database.dump"
+docker compose run --rm -T --no-deps --entrypoint tar api -C /photos -cf - . > "$folder.unfinished/photos.tar"
+
+mv "$folder.unfinished" "$folder"
+echo "Saved in $folder"
+
+# Older backups are deleted only after a new one succeeded.
+find backups -mindepth 1 -maxdepth 1 -type d -mtime +"${KEEP_DAYS:-14}" -exec rm -r {} +

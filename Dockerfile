@@ -7,7 +7,7 @@ COPY src src
 RUN ./mvnw -B -q package -DskipTests
 
 FROM eclipse-temurin:21-jre
-RUN useradd --system --uid 10001 oldbook
+RUN useradd --system --uid 10001 oldbook && install -d -o oldbook /photos
 WORKDIR /app
 COPY --from=build /build/target/oldbook-be.jar app.jar
 USER oldbook

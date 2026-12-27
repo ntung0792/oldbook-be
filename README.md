@@ -28,6 +28,11 @@ On Windows PowerShell, use `.\mvnw.cmd` and put quotes around the `-D` option.
 
 If port 5432 is taken, set `DB_PORT` to another port for both commands.
 
+## Install a complete store
+
+The [deploy](deploy/README.md) folder runs the website, the server and the database together. Its guide covers
+installing, updating, backups and the weekly demo reset.
+
 ## Tests
 
 ```sh
