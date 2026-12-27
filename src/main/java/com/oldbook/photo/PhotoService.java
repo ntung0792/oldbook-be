@@ -31,7 +31,7 @@ public class PhotoService {
 	}
 
 	/** Saves a photo that does not belong to a book yet. */
-	Photo upload(byte[] file) {
+	public Photo upload(byte[] file) {
 		PhotoProcessor.Result result = processor.process(file);
 		Photo photo = new Photo(UUID.randomUUID());
 		// The row comes first. If writing a file fails, the clean-up still knows what to delete.
@@ -82,7 +82,7 @@ public class PhotoService {
 	}
 
 	@Scheduled(fixedDelayString = "PT1H")
-	void deleteUnattachedPhotos() throws IOException {
+	public void deleteUnattachedPhotos() throws IOException {
 		List<UUID> old = jdbc.sql("""
 				SELECT id FROM book_photo WHERE book_id IS NULL AND created_at < now() - interval '24 hours'
 				""").query(UUID.class).list();

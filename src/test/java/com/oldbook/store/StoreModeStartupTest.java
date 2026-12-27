@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.SQLException;
+import java.util.List;
 
 import com.oldbook.OldBookApplication;
 import com.oldbook.TestcontainersConfiguration;
@@ -13,6 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -54,6 +56,21 @@ class StoreModeStartupTest {
 		start("demo").close();
 		assertThatThrownBy(() -> start("real").close())
 				.hasStackTraceContaining("STORE_MODE is REAL but this database was installed as DEMO");
+	}
+
+	@Test
+	void startsANewRealStoreWithoutAnyContent() {
+		try (var context = start("real")) {
+			JdbcClient jdbc = context.getBean(JdbcClient.class);
+			for (String table : List.of("book", "category", "book_photo", "orders", "owner")) {
+				assertThat(jdbc.sql("SELECT count(*) FROM " + table).query(Integer.class).single()).as(table).isZero();
+			}
+			StoreSettings settings = context.getBean(StoreService.class).settings();
+			assertThat(settings.phone()).isNull();
+			assertThat(settings.email()).isNull();
+			assertThat(settings.isCheckoutOpen()).isFalse();
+			assertThat(settings.bank()).isEqualTo(BankDetails.EMPTY);
+		}
 	}
 
 	private ConfigurableApplicationContext start(String mode) {
