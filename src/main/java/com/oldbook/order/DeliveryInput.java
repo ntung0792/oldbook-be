@@ -1,6 +1,7 @@
 package com.oldbook.order;
 
 import com.oldbook.common.PhoneNumber;
+import com.oldbook.common.Province;
 import com.oldbook.common.Text;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
