@@ -1,9 +1,7 @@
 package com.oldbook.owner;
 
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 
-import com.oldbook.common.ApiError;
 import com.oldbook.common.ApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -38,7 +36,7 @@ public class OwnerService {
 
 	void checkCurrentPassword(String password) {
 		if (!encoder.matches(password, find().passwordHash())) {
-			throw invalid("currentPassword", "INCORRECT");
+			throw ApiException.invalid("currentPassword", "INCORRECT");
 		}
 	}
 
@@ -69,13 +67,8 @@ public class OwnerService {
 	private String hash(String password) {
 		// BCrypt reads at most 72 bytes. Vietnamese letters can take up to 3 bytes each.
 		if (password.length() < 12 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
-			throw invalid("newPassword", "LENGTH");
+			throw ApiException.invalid("newPassword", "LENGTH");
 		}
 		return encoder.encode(password);
-	}
-
-	private static ApiException invalid(String field, String code) {
-		return new ApiException(HttpStatus.BAD_REQUEST,
-				new ApiError("INVALID_INPUT", List.of(new ApiError.Field(field, code))));
 	}
 }

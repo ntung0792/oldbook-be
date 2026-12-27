@@ -24,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 import javax.imageio.ImageIO;
@@ -178,7 +179,12 @@ class PhotoUploadTest {
 		Photo attached = uploaded(sample("jpg"));
 		jdbc.sql("UPDATE book_photo SET created_at = now() - interval '25 hours' WHERE id IN (:old, :attached)")
 				.param("old", old.id()).param("attached", attached.id()).update();
-		jdbc.sql("UPDATE book_photo SET book_id = 1 WHERE id = :id").param("id", attached.id()).update();
+		long book = jdbc.sql("""
+				WITH c AS (INSERT INTO category (name) VALUES ('Ảnh') RETURNING id)
+				INSERT INTO book (title, author, category_id, condition, price, quantity, visible, search_text)
+				SELECT 'a', 'b', id, 'GOOD', 1000, 1, true, 'a b' FROM c RETURNING id
+				""").query(Long.class).single();
+		photos.attach(book, List.of(attached.id()));
 
 		photos.deleteUnattachedPhotos();
 		assertThat(file(old.smallFile())).doesNotExist();

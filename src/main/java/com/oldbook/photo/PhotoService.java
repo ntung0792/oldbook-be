@@ -4,12 +4,18 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
+import com.oldbook.common.ApiException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PhotoService {
@@ -38,6 +44,41 @@ public class PhotoService {
 			throw new UncheckedIOException(e);
 		}
 		return photo;
+	}
+
+	/** The photos of each book in order, starting with the cover. */
+	public Map<Long, List<Photo>> ofBooks(Collection<Long> bookIds) {
+		Map<Long, List<Photo>> result = new HashMap<>();
+		bookIds.forEach(id -> result.put(id, new ArrayList<>()));
+		if (!bookIds.isEmpty()) {
+			jdbc.sql("SELECT id, book_id FROM book_photo WHERE book_id IN (:books) ORDER BY position")
+					.param("books", bookIds)
+					.query((row, number) -> result.get(row.getLong("book_id"))
+							.add(new Photo(row.getObject("id", UUID.class))))
+					.list();
+		}
+		return result;
+	}
+
+	/** Gives a book exactly these photos, in this order. Photos it no longer uses are deleted later. */
+	@Transactional
+	public void attach(long bookId, List<UUID> photoIds) {
+		// The new time gives removed photos another day, because an open page may still show them.
+		jdbc.sql("UPDATE book_photo SET book_id = NULL, position = NULL, created_at = now() WHERE book_id = :book")
+				.param("book", bookId).update();
+		for (int position = 0; position < photoIds.size(); position++) {
+			int attached = jdbc.sql("""
+					UPDATE book_photo SET book_id = :book, position = :position WHERE id = :id AND book_id IS NULL
+					""")
+					.param("book", bookId)
+					.param("position", position)
+					.param("id", photoIds.get(position))
+					.update();
+			if (attached == 0) {
+				// Unknown, deleted, listed twice, or used by another book.
+				throw ApiException.invalid("photoIds", "INVALID");
+			}
+		}
 	}
 
 	@Scheduled(fixedDelayString = "PT1H")
