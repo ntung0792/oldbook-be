@@ -11,7 +11,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Creates the owner account or resets a forgotten password: --command=set-owner --username=...
- * The password is asked for, or read from OWNER_PASSWORD. It is not an argument, because other programs can see those.
+ * The password is asked for, or read from the OWNER_PASSWORD environment variable. It is never an
+ * argument, because other programs can see those.
  */
 @Component
 @ConditionalOnProperty(name = "command", havingValue = "set-owner")
@@ -41,14 +42,16 @@ class SetOwnerCommand implements Command {
 	}
 
 	private String readPassword() {
-		String password = environment.getProperty("OWNER_PASSWORD");
+		String password = System.getenv("OWNER_PASSWORD");
 		if (password != null) {
 			return password;
 		}
 		Console console = System.console();
-		if (console == null) {
-			throw new IllegalArgumentException("Set OWNER_PASSWORD, or run this in a terminal to be asked for it");
+		// Also null when the input ends, for example with Ctrl-D.
+		char[] typed = console == null ? null : console.readPassword("New password: ");
+		if (typed == null) {
+			throw new IllegalArgumentException("Set OWNER_PASSWORD, or run this in a terminal and type the password");
 		}
-		return new String(console.readPassword("New password: "));
+		return new String(typed);
 	}
 }

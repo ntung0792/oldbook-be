@@ -17,6 +17,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class VisitorId {
 
+	private static final String IPV4 = "((25[0-5]|2[0-4]\\d|1?\\d?\\d)(\\.(?!$)|$)){4}";
+	private static final String IPV6_CHARACTERS = "[0-9a-fA-F:.]*:[0-9a-fA-F:.]*";
+
 	private final SecretKeySpec key;
 
 	VisitorId(VisitorProperties properties) {
@@ -35,8 +38,8 @@ public class VisitorId {
 	}
 
 	private static byte[] normalize(String address) {
-		// Only real addresses are parsed, because a name would cause a network lookup.
-		if (address.matches("[0-9.]+|[0-9a-fA-F:.]*:[0-9a-fA-F:.]*")) {
+		// Java looks up anything else on the network, even 999.999.999.999. It never looks up text with a colon.
+		if (address.matches(IPV4) || address.matches(IPV6_CHARACTERS)) {
 			try {
 				InetAddress parsed = InetAddress.getByName(address);
 				// One IPv6 connection owns a whole /64 range, so the rest of the address is ignored.

@@ -47,6 +47,12 @@ class VisitorAddressTest {
 	}
 
 	@Test
+	void parsesOnlyCompleteAddresses() {
+		// Java itself reads 1.2.3 as 1.2.0.3.
+		assertThat(visitorId.of("1.2.3")).isNotEqualTo(visitorId.of("1.2.0.3"));
+	}
+
+	@Test
 	void deletesAttemptsAfterADay() {
 		jdbc.sql("""
 				INSERT INTO attempt (kind, visitor_id, created_at)
