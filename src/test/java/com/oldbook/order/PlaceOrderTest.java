@@ -40,6 +40,7 @@ class PlaceOrderTest extends OrderTestBase {
 
 	@Test
 	void showsTheConfirmationOnlyToTheBrowserThatPlacedTheOrder() throws Exception {
+		jdbc.sql("UPDATE store_setting SET bank_qr_code = 'picture'").update();
 		long book = book("Nhà giả kim", 55000, 2);
 		MockHttpServletResponse response = place(order(book, 2, 55000).with("paymentMethod", "\"BANK_TRANSFER\""))
 				.andReturn().getResponse();
@@ -56,7 +57,8 @@ class PlaceOrderTest extends OrderTestBase {
 				.andExpect(jsonPath("$.deliveryFee").value(30000))
 				.andExpect(jsonPath("$.total").value(140000))
 				.andExpect(jsonPath("$.paymentStatus").value("UNPAID"))
-				.andExpect(jsonPath("$.bank.accountHolder").value("NGUYEN THI MAU"));
+				.andExpect(jsonPath("$.bank.accountHolder").value("NGUYEN THI MAU"))
+				.andExpect(jsonPath("$.bank.qrCode").value("picture"));
 		confirmation(code, new Cookie("browser", "x")).andExpect(status().isNotFound());
 		confirmation(code, new Cookie("browser", "")).andExpect(status().isNotFound());
 		mvc.perform(get("/api/orders/{code}/confirmation", code)).andExpect(status().isNotFound());
