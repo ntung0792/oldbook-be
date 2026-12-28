@@ -80,11 +80,12 @@ class CustomerOrdersTest extends OrderTestBase {
 	@Test
 	void showsTransferDetailsOnlyWhileTheStoreWaitsForTheMoney() throws Exception {
 		String code = code(placeAs(customer, forAccount().with("paymentMethod", "\"BANK_TRANSFER\"")));
-		for (String change : List.of("payment_status = 'PAID'", "payment_status = 'UNPAID', status = 'CANCELLED'",
+		for (String change : List.of("payment_status = 'PAID'", "payment_status = 'UNPAID', status = 'CANCELLED', cancel_reason = 'Hết sách'",
 				"status = 'NEW', payment_method = 'CASH_ON_DELIVERY'")) {
 			jdbc.sql("UPDATE orders SET " + change).update();
 			open(customer, code).andExpect(status().isOk()).andExpect(jsonPath("$.bank").isEmpty());
 		}
+		open(customer, code).andExpect(jsonPath("$.cancelReason").value("Hết sách"));
 	}
 
 	@Test

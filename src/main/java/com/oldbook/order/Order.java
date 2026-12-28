@@ -76,6 +76,9 @@ class Order {
 	/** The name of the delivery company, if the owner entered it. */
 	private String carrier;
 
+	/** Missing unless the order is cancelled, and for orders cancelled before a reason was required. */
+	private String cancelReason;
+
 	private int deliveryFee;
 
 	private int total;
@@ -135,8 +138,9 @@ class Order {
 	 *
 	 * @param shippingCode required for shipping, and refused for every other change
 	 * @param carrier only for shipping, can be missing
+	 * @param cancelReason required for cancelling, and refused for every other change
 	 */
-	void changeStatus(OrderStatus next, String shippingCode, String carrier) {
+	void changeStatus(OrderStatus next, String shippingCode, String carrier, String cancelReason) {
 		boolean allowed = switch (next) {
 			case NEW -> false;
 			case CONFIRMED -> status == OrderStatus.NEW;
@@ -161,6 +165,15 @@ class Order {
 		}
 		else if (shippingCode != null || carrier != null) {
 			throw ApiException.invalid(shippingCode != null ? "shippingCode" : "carrier", "INVALID");
+		}
+		if (next == OrderStatus.CANCELLED) {
+			if (cancelReason == null) {
+				throw ApiException.invalid("cancelReason", "REQUIRED");
+			}
+			this.cancelReason = cancelReason;
+		}
+		else if (cancelReason != null) {
+			throw ApiException.invalid("cancelReason", "INVALID");
 		}
 		status = next;
 		events.add(new OrderEvent(Type.valueOf(next.name()), now()));
@@ -296,6 +309,10 @@ class Order {
 
 	String getCarrier() {
 		return carrier;
+	}
+
+	String getCancelReason() {
+		return cancelReason;
 	}
 
 	int getDeliveryFee() {

@@ -113,6 +113,32 @@ class OwnerOrdersTest extends OrderTestBase {
 	}
 
 	@Test
+	void needsAReasonToCancelAndShowsItToTheCustomer() throws Exception {
+		long book = book("A", 50000, 5);
+		String code = placeOrder(book, 2, new State(CASH, "NEW", "UNPAID"));
+		for (String value : List.of("", ",\"cancelReason\":null", ",\"cancelReason\":\" \\n \"")) {
+			cancel(code, value).andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.fields[0].field").value("cancelReason"))
+					.andExpect(jsonPath("$.fields[0].code").value("REQUIRED"));
+		}
+		cancel(code, ",\"cancelReason\":\"" + "a".repeat(301) + "\"").andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields[0].code").value("LENGTH"));
+		send("PUT", "/" + code + "/status", "{\"version\":0,\"status\":\"CONFIRMED\",\"cancelReason\":\"Hết sách\"}")
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields[0].field").value("cancelReason"))
+				.andExpect(jsonPath("$.fields[0].code").value("INVALID"));
+		assertState(code, "NEW", "UNPAID", 1);
+		assertThat(quantity(book)).isEqualTo(3);
+
+		cancel(code, ",\"cancelReason\":\" Sách bị hỏng \"").andExpect(status().isOk())
+				.andExpect(jsonPath("$.cancelReason").value("Sách bị hỏng"));
+		lookup(code, "0900000123").andExpect(jsonPath("$.cancelReason").value("Sách bị hỏng"));
+	}
+
+	private ResultActions cancel(String code, String reason) throws Exception {
+		return send("PUT", "/" + code + "/status", "{\"version\":0,\"status\":\"CANCELLED\"%s}".formatted(reason));
+	}
+
+	@Test
 	void letsTheOwnerDecideAboutTheCopiesAfterAFailedDelivery() throws Exception {
 		long book = book("A", 50000, 5);
 		String code = placeOrder(book, 2, new State(CASH, "SHIPPED", "UNPAID"));
@@ -519,7 +545,11 @@ class OwnerOrdersTest extends OrderTestBase {
 			Boolean returnToStock) {
 		return ownerRequest("PUT", "/" + code + "/status", "{\"version\":%d,\"status\":\"%s\",\"returnToStock\":%s%s}"
 				.formatted(version, status, returnToStock,
-						status.equals("SHIPPED") ? ",\"shippingCode\":\"VD 123.456\"" : ""));
+						switch (status) {
+							case "SHIPPED" -> ",\"shippingCode\":\"VD 123.456\"";
+							case "CANCELLED" -> ",\"cancelReason\":\"Hết sách\"";
+							default -> "";
+						}));
 	}
 
 	private ResultActions changePayment(String code, int version, String status) throws Exception {

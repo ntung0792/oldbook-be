@@ -82,16 +82,17 @@ class OwnerOrderService {
 	/**
 	 * @param returnToStock only used when a delivery failed. Cancelling earlier always returns the copies.
 	 * @param shippingCode see Order.changeStatus
+	 * @param cancelReason see Order.changeStatus
 	 */
 	@Transactional
 	OwnerOrder changeStatus(String code, int version, OrderStatus status, Boolean returnToStock,
-			String shippingCode, String carrier) {
+			String shippingCode, String carrier, String cancelReason) {
 		return change(code, version, order -> {
 			boolean deliveryFailed = order.getStatus() == OrderStatus.SHIPPED && status == OrderStatus.CANCELLED;
 			if (deliveryFailed && returnToStock == null) {
 				throw ApiException.invalid("returnToStock", "REQUIRED");
 			}
-			order.changeStatus(status, shippingCode, carrier);
+			order.changeStatus(status, shippingCode, carrier, cancelReason);
 			if (status == OrderStatus.CANCELLED && (!deliveryFailed || returnToStock)) {
 				returnToStock(order);
 			}

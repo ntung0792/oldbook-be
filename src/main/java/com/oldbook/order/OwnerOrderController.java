@@ -56,14 +56,16 @@ class OwnerOrderController {
 	 * @param returnToStock needed only to cancel a shipped order
 	 * @param shippingCode needed only to ship an order
 	 * @param carrier the delivery company, only when shipping
+	 * @param cancelReason needed only to cancel an order. The customer sees it.
 	 */
 	record StatusChange(@NotNull Integer version, @NotNull OrderStatus status, Boolean returnToStock,
 			@Size(max = ShippingInput.MAX_CODE) @Pattern(regexp = ShippingInput.CODE_PATTERN) String shippingCode,
-			@Size(max = ShippingInput.MAX_CARRIER) String carrier) {
+			@Size(max = ShippingInput.MAX_CARRIER) String carrier, @Size(max = 300) String cancelReason) {
 
 		StatusChange {
 			shippingCode = Text.clean(shippingCode);
 			carrier = Text.clean(carrier);
+			cancelReason = Text.clean(cancelReason);
 		}
 	}
 
@@ -105,7 +107,7 @@ class OwnerOrderController {
 	@PutMapping("/{code}/status")
 	OwnerOrder changeStatus(@PathVariable String code, @Valid @RequestBody StatusChange input) {
 		return orders.changeStatus(code, input.version(), input.status(), input.returnToStock(), input.shippingCode(),
-				input.carrier());
+				input.carrier(), input.cancelReason());
 	}
 
 	@PutMapping("/{code}/payment")
