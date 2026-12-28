@@ -83,7 +83,7 @@ class TemporaryPasswordTest {
 	@Test
 	void findsAnAccountByItsCompletePhoneNumberOnly() throws Exception {
 		search("+84 900.000.123").andExpect(status().isOk())
-				.andExpect(jsonPath("$.length()").value(5))
+				.andExpect(jsonPath("$.length()").value(6))
 				.andExpect(jsonPath("$.id").value(id(PHONE)))
 				.andExpect(jsonPath("$.name").value("Mẫu"))
 				.andExpect(jsonPath("$.phone").value(PHONE))

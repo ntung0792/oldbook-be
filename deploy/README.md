@@ -6,6 +6,7 @@ Compose, and a terminal. Run every command in the folder of the installation, un
 - [Build the images](#build-the-images)
 - [Install](#install)
 - [Update and roll back](#update-and-roll-back)
+- [Sign-in with Google](#sign-in-with-google)
 - [Reset the owner password](#reset-the-owner-password)
 - [Help a customer who forgot the password](#help-a-customer-who-forgot-the-password)
 - [When a customer deletes the account](#when-a-customer-deletes-the-account)
@@ -107,6 +108,34 @@ database, unless the notes of an update say otherwise. In that case, restore the
 
 If `compose.yaml` or a script changed as well, copy the new files into the folder. Keep your `.env`.
 
+## Sign-in with Google
+
+This is optional and free. Without it, the store shows no Google button and everything else works. Google knows the
+store only by a **client ID**. It is public, so it can be read in the website. There is no secret to keep.
+
+1. Open <https://console.cloud.google.com> with your Google account and create a project. If Google offers a free
+   trial or asks for a payment method, you can skip it. This feature needs neither.
+2. Open **Google Auth Platform** and answer the questions under **Branding**: the name of the store, your email address
+   for support, and **External** as the audience.
+3. Open **Clients**, then **Create client**, and choose **Web application**.
+4. Under **Authorized JavaScript origins**, add every address of the website, without a path:
+
+   | Where | Origins to add |
+   |---|---|
+   | On your own computer | `http://localhost`, and the same with each port you use, such as `http://localhost:5173` and `http://localhost:8081` |
+   | On the internet | `https://` and your domain, such as `https://books.example.com` |
+
+   Leave **Authorized redirect URIs** empty. Better use one client for your own computer and another for the public
+   store.
+5. Copy the client ID, which ends in `.apps.googleusercontent.com`, into `GOOGLE_CLIENT_ID` in `.env`. Google also
+   offers a client secret. Do not copy it, because the store does not use it.
+6. Run `docker compose up -d --wait`. The button appears on the sign-in page. A new origin can take some time to work.
+7. Before other people use it, open **Audience** and publish the app. The store asks only for the name and email
+   address, so Google has nothing to review.
+
+To turn it off, empty the setting and run the command from step 6 again. Customers who signed up with Google cannot
+sign in until it is back. Their accounts and orders stay.
+
 ## Reset the owner password
 
 ```sh
@@ -127,7 +156,9 @@ The store sends no email or text messages, so customers call. Nobody can look up
    the account belongs to them. Never send the password in a message or give it to someone who called you.
 4. Create the temporary password and read it out. It is shown only once. The customer may type small letters and leave
    out the hyphens.
-5. The customer signs in with it and chooses a new password. Until then, the account stays closed.
+5. The customer signs in with it and chooses a new password. Until then, the account stays closed, also for Google.
+
+Customers who signed up with Google have no password and no phone number in the account. They get help from Google.
 
 The temporary password works for 24 hours. If it is lost or too old, create another one, which replaces it. Creating one
 signs the customer out everywhere and ends the pause after too many failed attempts for that phone number.

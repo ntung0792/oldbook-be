@@ -48,6 +48,7 @@ Docker must be running, because the tests use a real PostgreSQL.
 | `STORE_MODE` | `demo` or `real`. Required. The first start saves it in the database, and it cannot be changed afterwards. |
 | `VISITOR_KEY` | A random secret of at least 32 characters. It keeps visitors' network addresses anonymous. Required. |
 | `TOKEN_KEY` | Another random secret of at least 32 characters. It signs the access tokens, so whoever knows it can sign in as anybody. Changing it signs nobody out, because browsers then ask for a new token. Required. |
+| `GOOGLE_CLIENT_ID` | Lets customers sign in with Google. It is not a secret. Without it, Google sign-in is off. See the [deploy guide](deploy/README.md#sign-in-with-google). |
 | `PHOTO_DIR` | The folder for uploaded photos. The web server shows it under `/photos`. Required. |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | The database connection. Required. |
 
@@ -100,11 +101,26 @@ and attempt limits. The rules for changing an order are in `order/Order.java`. D
 - The owner and customers have separate cookies, such as `owner-access` and `customer-access`. The address decides
   which ones count. A bad or old token never causes an error. It only means that the visitor is a guest.
 
+## How Google sign-in works
+
+- The website shows Google's own button. It gives the website a signed **ID token**, and the website sends that to
+  `POST /api/customer/google/session`. The server then starts a normal login, as after a password.
+- The server checks the signature with Google's public keys, and that the token is new and was made for this store and
+  this browser. For the last part, Google repeats a value (`nonce`) that belongs to a cookie of the browser.
+- Only Google's permanent number of a person finds an account. The email address is only shown, and used by the owner's
+  search. Accounts with the same address are never connected by themselves.
+- A customer can link a Google account with the current password, and unlink it again. An account that was created with
+  Google has no phone number and no password.
+- The owner cannot sign in with Google. While a temporary password is active, Google does not open the account either.
+- The tests use a Google of their own, see `FakeGoogle`. To try the real one, follow the deploy guide and start the
+  server with `GOOGLE_CLIENT_ID` set.
+
 ## Rules for this code
 
 - Every error response has a fixed `code`, and `fields` when input is wrong. The website turns codes into messages.
 - Every address under `/api/admin` needs the role `OWNER`, except signing in and refreshing.
-- Everything under `/api/customer` needs the role `CUSTOMER`, except registration and `/api/customer/session`.
+- Everything under `/api/customer` needs the role `CUSTOMER`, except registration, `/api/customer/session` and
+  signing in with Google.
 - Every change needs the `XSRF-TOKEN` cookie repeated in the `X-XSRF-TOKEN` header.
 - Logs never contain request bodies, cookies, network addresses, search terms or order codes.
 - This repository is public. Never commit secrets, real personal details or production settings.
