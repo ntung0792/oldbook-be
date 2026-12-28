@@ -14,6 +14,7 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 @IntegrationTest
@@ -251,6 +252,40 @@ class PlaceOrderTest extends OrderTestBase {
 	void refusesOtherWrongValues(String field, String value) throws Exception {
 		place(order(1, 1, 1).with(field, value)).andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+	}
+
+	@Test
+	void savesAnEmailAddressOnlyWhenTheCustomerEntersOne() throws Exception {
+		long book = book("A", 50000, 5);
+		for (String none : List.of("null", "\"\"", "\"  \"")) {
+			String code = code(place(order(book, 1, 50000).with("email", none)).andExpect(status().isCreated()));
+			assertThat(savedEmail(code)).isNull();
+			jdbc.sql("UPDATE orders SET status = 'CANCELLED'").update();
+		}
+		String code = code(place(order(book, 1, 50000).with("email", "\" Khach.Hang+sach@mail.example.com \"")));
+		assertThat(savedEmail(code)).isEqualTo("Khach.Hang+sach@mail.example.com");
+	}
+
+	private String savedEmail(String code) {
+		return (String) jdbc.sql("SELECT email FROM orders WHERE code = :code").param("code", code).query()
+				.singleRow().get("email");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "khach", "khach@", "@example.com", "khach@example", "a b@example.com", "a@example.com,b@example.com",
+			"a@example.com\\nBcc: b@example.com", "a@example.com\\r\\nb@example.com", "Khách <a@example.com>", ".a@example.com",
+			"a..b@example.com", "khách@example.com" })
+	void refusesAnythingButOneOrdinaryEmailAddress(String email) throws Exception {
+		place(order(1, 1, 1).with("email", "\"" + email + "\"")).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields[0].field").value("email"))
+				.andExpect(jsonPath("$.fields[0].code").value("INVALID"));
+	}
+
+	@Test
+	void refusesAVeryLongEmailAddress() throws Exception {
+		place(order(1, 1, 1).with("email", "\"" + "a".repeat(243) + "@example.com\"")).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields[0].field").value("email"))
+				.andExpect(jsonPath("$.fields[0].code").value("LENGTH"));
 	}
 
 	@Test

@@ -63,7 +63,7 @@ class CustomerMigrationTest {
 
 	private static List<String> everything(JdbcClient jdbc) {
 		return jdbc.sql("""
-				SELECT (to_jsonb(o) - 'customer_id')::text FROM orders o
+				SELECT (to_jsonb(o) - ARRAY['customer_id', 'email', 'shipping_code', 'carrier'])::text FROM orders o
 				UNION ALL SELECT to_jsonb(i)::text FROM order_item i
 				UNION ALL SELECT to_jsonb(e)::text FROM order_event e
 				ORDER BY 1

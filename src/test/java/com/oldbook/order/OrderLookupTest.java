@@ -59,6 +59,17 @@ class OrderLookupTest extends OrderTestBase {
 		assertThat(output).contains("POST /api/orders/lookup 200").doesNotContain(PHONE, code);
 	}
 
+	@Test
+	void showsTheShippingCodeButNeverTheEmailAddress() throws Exception {
+		String code = placeOrder("CASH_ON_DELIVERY");
+		lookup(code, PHONE).andExpect(jsonPath("$.shippingCode").isEmpty());
+		jdbc.sql("UPDATE orders SET status = 'SHIPPED', email = 'khach@example.com', shipping_code = 'VD1', carrier = 'A'")
+				.update();
+		String answer = lookup(code, PHONE).andExpect(jsonPath("$.shippingCode").value("VD1"))
+				.andExpect(jsonPath("$.carrier").value("A")).andReturn().getResponse().getContentAsString();
+		assertThat(answer).doesNotContain("khach", "email");
+	}
+
 	@ParameterizedTest
 	@ValueSource(strings = { "0900 000 123", "0900.000.123", "+84900000123", " +84 900 000 123 " })
 	void acceptsEveryPhoneFormatAndSmallLetters(String phone) throws Exception {

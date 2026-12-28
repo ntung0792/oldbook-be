@@ -16,12 +16,13 @@ record CustomerOrder(@NotNull String code, @NotNull Instant placedAt, @NotNull O
 		@NotNull PaymentStatus paymentStatus, @NotNull PaymentMethod paymentMethod, @NotNull List<OrderedBook> items,
 		@NotNull Integer subtotal, @NotNull Integer deliveryFee, @NotNull Integer total,
 		@NotNull String recipientName, @NotNull String phone, @NotNull String province, @NotNull String ward,
-		@NotNull String street, String deliveryNote, BankDetails bank) {
+		@NotNull String street, String deliveryNote, BankDetails bank, String shippingCode, String carrier) {
 
 	static CustomerOrder of(Order order, BankDetails storeAccount) {
 		return new CustomerOrder(order.getCode(), order.getCreatedAt(), order.getStatus(), order.getPaymentStatus(),
 				order.getPaymentMethod(), OrderedBook.listOf(order), order.getSubtotal(), order.getDeliveryFee(),
 				order.getTotal(), order.getRecipientName(), order.getPhone(), order.getProvince(), order.getWard(),
-				order.getStreet(), order.getDeliveryNote(), order.awaitsTransfer() ? storeAccount : null);
+				order.getStreet(), order.getDeliveryNote(), order.awaitsTransfer() ? storeAccount : null,
+				order.getShippingCode(), order.getCarrier());
 	}
 }

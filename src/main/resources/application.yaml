@@ -37,6 +37,10 @@ google:
   client-id: ${GOOGLE_CLIENT_ID:}
   keys-url: https://www.googleapis.com/oauth2/v3/certs
 
+# Emails about orders. An empty host turns them off.
+mail:
+  host: ${MAIL_HOST:}
+
 photos:
   directory: ${PHOTO_DIR:}
 

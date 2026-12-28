@@ -18,7 +18,7 @@ record OwnerOrder(@NotNull String code, @NotNull Integer version, @NotNull Insta
 		@NotNull Boolean transferOverdue, @NotNull List<OrderedBook> items, @NotNull Integer subtotal,
 		@NotNull Integer deliveryFee, @NotNull Integer total, @NotNull String recipientName, @NotNull String phone,
 		@NotNull String province, @NotNull String ward, @NotNull String street, String deliveryNote, String ownerNote,
-		@NotNull List<Event> events) {
+		String email, String shippingCode, String carrier, @NotNull List<Event> events) {
 
 	record Event(@NotNull Type type, @NotNull Instant at) {
 	}
@@ -28,7 +28,8 @@ record OwnerOrder(@NotNull String code, @NotNull Integer version, @NotNull Insta
 				order.getPaymentStatus(), order.getPaymentMethod(), order.isTransferOverdue(),
 				OrderedBook.listOf(order), order.getSubtotal(), order.getDeliveryFee(), order.getTotal(),
 				order.getRecipientName(), order.getPhone(), order.getProvince(), order.getWard(), order.getStreet(),
-				order.getDeliveryNote(), order.getOwnerNote(),
+				order.getDeliveryNote(), order.getOwnerNote(), order.getEmail(), order.getShippingCode(),
+				order.getCarrier(),
 				order.getEvents().reversed().stream()
 						.map(event -> new Event(event.getType(), event.getCreatedAt()))
 						.toList());

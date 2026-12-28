@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -45,8 +46,19 @@ class OwnerOrderController {
 	record NewOrders(@NotNull Integer count) {
 	}
 
-	/** @param returnToStock needed only to cancel a shipped order */
-	record StatusChange(@NotNull Integer version, @NotNull OrderStatus status, Boolean returnToStock) {
+	/**
+	 * @param returnToStock needed only to cancel a shipped order
+	 * @param shippingCode needed only to ship an order
+	 * @param carrier the delivery company, only when shipping
+	 */
+	record StatusChange(@NotNull Integer version, @NotNull OrderStatus status, Boolean returnToStock,
+			@Size(max = ShippingInput.MAX_CODE) @Pattern(regexp = ShippingInput.CODE_PATTERN) String shippingCode,
+			@Size(max = ShippingInput.MAX_CARRIER) String carrier) {
+
+		StatusChange {
+			shippingCode = Text.clean(shippingCode);
+			carrier = Text.clean(carrier);
+		}
 	}
 
 	record PaymentChange(@NotNull Integer version, @NotNull PaymentStatus paymentStatus) {
@@ -85,7 +97,8 @@ class OwnerOrderController {
 
 	@PutMapping("/{code}/status")
 	OwnerOrder changeStatus(@PathVariable String code, @Valid @RequestBody StatusChange input) {
-		return orders.changeStatus(code, input.version(), input.status(), input.returnToStock());
+		return orders.changeStatus(code, input.version(), input.status(), input.returnToStock(), input.shippingCode(),
+				input.carrier());
 	}
 
 	@PutMapping("/{code}/payment")
@@ -96,6 +109,11 @@ class OwnerOrderController {
 	@PutMapping("/{code}/delivery")
 	OwnerOrder correctDelivery(@PathVariable String code, @Valid @RequestBody DeliveryInput input) {
 		return orders.correctDelivery(code, input);
+	}
+
+	@PutMapping("/{code}/shipping")
+	OwnerOrder correctShipping(@PathVariable String code, @Valid @RequestBody ShippingInput input) {
+		return orders.correctShipping(code, input);
 	}
 
 	@PutMapping("/{code}/note")
