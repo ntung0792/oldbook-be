@@ -19,7 +19,8 @@ Create the owner account once. It asks for a password of at least 12 characters:
 java -jar target/oldbook-be.jar --spring.profiles.active=local --command=set-owner --username=owner
 ```
 
-To fill the store with sample books, use `--command=reset-demo` instead. See [Sample data](#sample-data-for-the-demo).
+To fill the empty store with sample books, run it once more with `--command=add-sample-data`. See
+[Sample data](#sample-data).
 
 On Windows PowerShell, use `.\mvnw.cmd` and put quotes around the `-D` option.
 
@@ -31,7 +32,7 @@ If port 5432 is taken, set `DB_PORT` to another port for both commands.
 ## Install a complete store
 
 The [deploy](deploy/README.md) folder runs the website, the server and the database together. Its guide covers
-installing, updating, backups and the weekly demo reset.
+installing, updating and backups.
 
 ## Tests
 
@@ -45,14 +46,13 @@ Docker must be running, because the tests use a real PostgreSQL.
 
 | Variable | Meaning |
 |---|---|
-| `STORE_MODE` | `demo` or `real`. Required. The first start saves it in the database, and it cannot be changed afterwards. |
 | `VISITOR_KEY` | A random secret of at least 32 characters. It keeps visitors' network addresses anonymous. Required. |
 | `TOKEN_KEY` | Another random secret of at least 32 characters. It signs the access tokens, so whoever knows it can sign in as anybody. Changing it signs nobody out, because browsers then ask for a new token. Required. |
 | `GOOGLE_CLIENT_ID` | Lets customers sign in with Google. It is not a secret. Without it, Google sign-in is off. See the [deploy guide](deploy/README.md#sign-in-with-google). |
 | `PHOTO_DIR` | The folder for uploaded photos. The web server shows it under `/photos`. Required. |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | The database connection. Required. |
 
-The `local` profile sets all of these for development, in demo mode. It keeps photos in `local-photos` and shows them
+The `local` profile sets all of these for development. It keeps photos in `local-photos` and shows them
 itself.
 
 Photos need the most memory. With a heap of 512 MB (`-Xmx512m`) and a limit of 1,000 MB for the whole program, the
@@ -63,26 +63,26 @@ largest allowed photos were processed without problems.
 Run the `set-owner` command again, with the same or a new username. It replaces the password and signs out the
 owner everywhere. To run it without a terminal, put the password in the `OWNER_PASSWORD` environment variable.
 
-## Sample data for the demo
+## Sample data
 
-This command puts a demo store back to its first state, and also fills a new one:
+This command fills a new store for development and tests:
 
 ```sh
-java -jar target/oldbook-be.jar --spring.profiles.active=local --command=reset-demo --username=owner
+java -jar target/oldbook-be.jar --spring.profiles.active=local --command=add-sample-data
 ```
 
-**It deletes all orders, books, uploads and settings**, adds the sample data, sets the owner's username and password,
-and signs everybody out. The password is given as for `set-owner`. The server can keep running. The command
-refuses to work on a real store.
+It refuses to run once the store has books, categories, customers, orders or settings, so it can never mix with real data.
+No command deletes the data of a store. To start again with an empty database, remove your local one with
+`docker compose down --volumes`.
 
-The sample books are in `src/main/resources/demo`. Their covers were drawn for this project, and the contact details
+The sample books are in `src/main/resources/sample`. Their covers were drawn for this project, and the contact details
 are made up.
 
 ## Where things are
 
 Each business area has its own package under `com.oldbook`: `store`, `owner`, `customer`, `catalog`, `photo` and
-`order`. The `signin` package has the tokens, their cookies and the rules for who may use which address. The `demo`
-package has the sample data and the reset. The `common` package has the shared error format, request log, passwords
+`order`. The `signin` package has the tokens, their cookies and the rules for who may use which address. The `sample`
+package has the sample data for development. The `common` package has the shared error format, request log, passwords
 and attempt limits. The rules for changing an order are in `order/Order.java`. Database changes are in
 `src/main/resources/db/migration`, named by date and time.
 

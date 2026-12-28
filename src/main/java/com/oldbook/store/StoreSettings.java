@@ -3,7 +3,7 @@ package com.oldbook.store;
 import java.util.List;
 
 /** Everything about the store, including the bank details that only the owner and paying customers may see. */
-public record StoreSettings(StoreMode mode, String name, String phone, String email, Integer deliveryFee,
+public record StoreSettings(String name, String phone, String email, Integer deliveryFee,
 		BankDetails bank) {
 
 	public boolean isCheckoutOpen() {

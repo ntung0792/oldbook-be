@@ -10,7 +10,6 @@ x-common: &common
 x-server: &server
   image: oldbook-be:${SERVER_VERSION:?Set SERVER_VERSION in .env}
   environment: &server-environment
-    STORE_MODE: ${STORE_MODE:?Set STORE_MODE in .env}
     VISITOR_KEY: ${VISITOR_KEY:?Set VISITOR_KEY in .env}
     TOKEN_KEY: ${TOKEN_KEY:?Set TOKEN_KEY in .env}
     GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -68,17 +67,6 @@ services:
       start_interval: 1s
       interval: 30s
     mem_limit: 256m
-
-  # Puts the demo back to its first state: docker compose run --rm reset-demo
-  reset-demo:
-    <<: *server
-    profiles: [reset-demo]
-    command: ["--command=reset-demo", "--username=${DEMO_OWNER_USERNAME:-}"]
-    environment:
-      <<: *server-environment
-      OWNER_PASSWORD: ${DEMO_OWNER_PASSWORD:-}
-      JAVA_TOOL_OPTIONS: -Xmx192m
-    mem_limit: 512m
 
 volumes:
   db:

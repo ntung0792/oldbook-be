@@ -1,16 +1,17 @@
 # Installing and running a store
 
 This folder runs a complete store with Docker Compose: the website, the server and the database. You need Docker with
-Compose, and a terminal. Run every command in the folder of the installation, unless a step says otherwise.
+Compose, and a terminal. The same version runs on your own computer and on a server. Only the settings in `.env` and
+the data differ. Run every command in the folder of the installation, unless a step says otherwise.
 
 - [Build the images](#build-the-images)
 - [Install](#install)
+- [Sample data on your own computer](#sample-data-on-your-own-computer)
 - [Update and roll back](#update-and-roll-back)
 - [Sign-in with Google](#sign-in-with-google)
 - [Reset the owner password](#reset-the-owner-password)
 - [Help a customer who forgot the password](#help-a-customer-who-forgot-the-password)
 - [When a customer deletes the account](#when-a-customer-deletes-the-account)
-- [Reset the demo every week](#reset-the-demo-every-week)
 - [Back up and restore](#back-up-and-restore)
 - [Protect the server](#protect-the-server)
 - [Memory](#memory)
@@ -38,7 +39,7 @@ add `--platform linux/amd64` to both build commands.
 
 ## Install
 
-1. Make a new folder for the installation, for example `/opt/oldbook-demo`. Copy all files of this folder into it,
+1. Make a new folder for the installation, for example `/opt/oldbook`. Copy all files of this folder into it,
    including the hidden file `.env.example`.
 2. Create the settings file, which only you can read:
 
@@ -47,29 +48,37 @@ add `--platform linux/amd64` to both build commands.
    chmod 600 .env
    ```
 
-3. Fill in `.env`. The file explains every setting. **`STORE_MODE` cannot be changed after the first start.**
-   For a public address, first point the domain name at the server.
+3. Fill in `.env`. The file explains every setting. Use new random values for every installation, never
+   those of another one. For a public address, first point the domain name at the server.
 4. Start the store. This takes up to a minute or two:
 
    ```sh
    docker compose up -d --wait
    ```
 
-5. Create the owner account.
-   - **Demo:** this also adds the sample books. The username and password come from `.env`.
+5. Create the owner account. The command asks for a password of at least 12 characters:
 
-     ```sh
-     docker compose run --rm reset-demo
-     ```
+   ```sh
+   docker compose run --rm api --command=set-owner --username=owner
+   ```
 
-   - **Real store:** the command asks for a password of at least 12 characters.
+6. Open the address and sign in at `/quan-ly`. The store is empty. Fill in the settings and add your books. Customers
+   can order as soon as a delivery fee is set.
 
-     ```sh
-     docker compose run --rm api --command=set-owner --username=owner
-     ```
+### Sample data on your own computer
 
-6. Open the address and sign in at `/quan-ly`. In a real store, fill in the store settings first. Customers can order
-   only after that.
+To develop or test with a filled store, run this after step 5:
+
+```sh
+docker compose run --rm api --command=add-sample-data
+```
+
+It adds sample books, made-up contact details and a made-up bank account. It works only in a new store without books,
+categories, customers, orders and settings. Otherwise it changes nothing. **Do not run it on the server of your real
+store.**
+
+To start again from the beginning, `docker compose down --volumes` removes this installation **with all its books,
+orders, accounts and photos**. Only a backup brings them back. The store itself has no command that deletes its data.
 
 ### Two stores on one computer
 
@@ -84,11 +93,11 @@ HTTPS_PORT=127.0.0.1:8444
 
 This store opens at <http://localhost:8081>. The two stores share nothing: each has its own database, photos, owner
 account, secrets and settings. Browsers do keep one owner sign-in and one customer sign-in for all ports of
-`localhost`, so use a private window for the second store. On the internet, give a real store its own server.
+`localhost`, so use a private window for the second store.
 
 ## Update and roll back
 
-1. In a real store, make a backup first: `./backup.sh`
+1. Make a backup first: `./backup.sh`
 2. Build the new images and copy them to the server.
 3. Write down the old `SERVER_VERSION` and `WEBSITE_VERSION` in `.env`, then replace them with the new ones.
 4. Run `docker compose up -d --wait`. The store is away for up to a minute. Database changes run by themselves.
@@ -102,6 +111,13 @@ Orders placed in the meantime are guest orders.
 and add `TOKEN_KEY` to `.env` with a new value from `openssl rand -hex 32`. Everybody, including the owner, signs in
 again once. Accounts, passwords and orders do not change. Update the website and the server together. After a rollback,
 everybody signs in again once more.
+
+**The update that removes the demo mode** keeps all data. A store that was installed as a demo becomes an ordinary store:
+new order codes no longer start with `DEMO-`, and existing codes keep working. Copy the new `compose.yaml` into the
+folder, and delete `STORE_MODE`, `DEMO_OWNER_USERNAME` and `DEMO_OWNER_PASSWORD` from `.env`. A former demo has no bank
+account of its own, so customers can pay by transfer only after the owner enters one in the settings. For a rollback,
+put the old `compose.yaml` and `STORE_MODE` back: the old value, or `real` for a store that was first installed with the
+new version.
 
 To roll back, put the old versions back in `.env` and run the same command. The older server also works with the newer
 database, unless the notes of an update say otherwise. In that case, restore the backup from step 1.
@@ -142,8 +158,7 @@ sign in until it is back. Their accounts and orders stay.
 docker compose run --rm api --command=set-owner --username=owner
 ```
 
-This replaces the username and the password, and signs out the owner everywhere. In a demo, change the
-password in `.env` instead and run the weekly reset by hand. Otherwise the next reset brings the old password back.
+This replaces the username and the password, and signs out the owner everywhere.
 
 ## Help a customer who forgot the password
 
@@ -177,36 +192,21 @@ asks you to do it:
 docker compose exec db psql -U oldbook -c "DELETE FROM customer WHERE phone = '0900000123'"
 ```
 
-## Reset the demo every week
-
-The reset deletes all orders and changes, and puts the sample books back. It refuses to work on a real store. The
-store stays open meanwhile.
-
-Open the schedule with `crontab -e` and add this line, with your folder. It runs every Monday at 03:00 server time:
-
-```
-0 3 * * 1 cd /opt/oldbook-demo && docker compose run --rm -T reset-demo > reset.log 2>&1
-```
-
-`reset.log` shows how the last reset went.
-
 ## Back up and restore
-
-A demo needs no backup, because the reset creates its data again.
 
 **Back up.** `./backup.sh` saves the database and all photos in a new folder under `backups/`. The store stays open.
 Backups older than 14 days are deleted. To keep them longer, set `KEEP_DAYS`. For a daily backup at 02:00, add this
 to `crontab -e`:
 
 ```
-0 2 * * * /opt/oldbook-real/backup.sh > /opt/oldbook-real/backup.log 2>&1
+0 2 * * * /opt/oldbook/backup.sh > /opt/oldbook/backup.log 2>&1
 ```
 
 **Keep a copy somewhere else.** A backup on the same server is lost together with the server. Run this on another
 computer every day:
 
 ```sh
-rsync -a you@your-server:/opt/oldbook-real/backups/ oldbook-backups/
+rsync -a you@your-server:/opt/oldbook/backups/ oldbook-backups/
 ```
 
 Backups contain customers' names, phone numbers and addresses. Keep them where only you can read them. Also keep a copy
@@ -214,8 +214,7 @@ of `.env` in a password manager, because the backup does not contain it.
 
 **Restore.** Always restore into a new, empty installation:
 
-1. Do steps 1 to 3 of [Install](#install), with the same `STORE_MODE` and at least the same `SERVER_VERSION` as before.
-   Do not start the store.
+1. Do steps 1 to 3 of [Install](#install), with at least the same `SERVER_VERSION` as before. Do not start the store.
 2. Copy the backup folder into `backups/` and run:
 
    ```sh
@@ -225,7 +224,7 @@ of `.env` in a password manager, because the backup does not contain it.
 
 3. Sign in with the username and password from the time of the backup. Check the newest orders and some photos.
 
-Try this once before you open a real store, and again from time to time.
+Try this once before you open the store to customers, and again from time to time.
 
 ## Protect the server
 
@@ -240,23 +239,22 @@ These steps are for Ubuntu.
   `dpkg-reconfigure -plow unattended-upgrades`.
 - Every month: install the remaining updates, restart the server, check free disk space with `df -h`, update the
   database and web server images (`docker compose pull db`, and build the website again with `--pull`), and look at the
-  last backup or reset.
+  last backup.
 - To check the store from outside, use a free uptime service on `https://your-address/api/health`.
 
 `docker compose logs api` shows errors. The logs contain no personal details.
 
 ## Memory
 
-Measured on 2026-12-27 with one demo store. During the test, photos of 60 megapixels were uploaded without a pause,
-8 visitors loaded the book list without a pause, and the demo reset ran at the same time.
+Measured on 2026-12-27 with one store. During the test, photos of 60 megapixels were uploaded without a pause,
+and 8 visitors loaded the book list without a pause.
 
 | Part | Highest use | Limit |
 |---|---|---|
 | Server | 889 MB | 1,000 MB |
 | Database | 131 MB | 256 MB |
 | Website | 51 MB | 128 MB |
-| Demo reset, while it runs | 364 MB | 512 MB |
-| **Total** | **1,435 MB** | **1,896 MB** |
+| **Total** | **1,071 MB** | **1,384 MB** |
 
 One store fits on a server with 2 GB, which leaves about 600 MB for the system. The test ran on a development computer,
 not on such a server. Add 2 GB of swap as a safety margin:

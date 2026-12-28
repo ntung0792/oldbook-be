@@ -70,7 +70,7 @@ class CustomerOrdersTest extends OrderTestBase {
 				 "subtotal":50000,"deliveryFee":30000,"total":80000,"recipientName":"Nguyễn Thị Mẫu",
 				 "phone":"0900000123","province":"Thành phố Hồ Chí Minh","ward":"Phường Bến Thành",
 				 "street":"12 Đường Mẫu","deliveryNote":"Gọi trước"}""".formatted(code)))
-				.andExpect(jsonPath("$.bank.accountHolder").value("TAI KHOAN GIA"))
+				.andExpect(jsonPath("$.bank.accountHolder").value("NGUYEN THI MAU"))
 				.andReturn().getResponse().getContentAsString();
 		assertThat(body).doesNotContain("secret", "ownerNote", "customerId", "version");
 	}
@@ -90,7 +90,7 @@ class CustomerOrdersTest extends OrderTestBase {
 		String theirs = code(placeAs(other, forAccount()));
 		// The same phone number and the same browser do not make a guest order the customer's.
 		String guest = code(placeAs(customer, order(book, 1, 50000)));
-		for (String code : List.of(theirs, guest, "DEMO-ABCDEFGH")) {
+		for (String code : List.of(theirs, guest, "ABCDEFGH")) {
 			open(customer, code).andExpect(status().isNotFound())
 					.andExpect(content().json("{\"code\":\"NOT_FOUND\",\"fields\":[]}"));
 		}
@@ -152,28 +152,28 @@ class CustomerOrdersTest extends OrderTestBase {
 	@Test
 	void listsTheNewestOrdersFirstInPagesOfTen() throws Exception {
 		for (int i = 1; i <= 12; i++) {
-			addOrder("DEMO-" + i, "0900000123", i);
+			addOrder("TEST-" + i, "0900000123", i);
 		}
-		addOrder("DEMO-THEIRS", "0900000456", 20);
-		jdbc.sql("UPDATE orders SET status = 'COMPLETED', payment_status = 'PAID' WHERE code = 'DEMO-12'").update();
-		jdbc.sql("UPDATE orders SET status = 'CANCELLED' WHERE code = 'DEMO-11'").update();
-		jdbc.sql("UPDATE orders SET status = 'SHIPPED' WHERE code = 'DEMO-10'").update();
+		addOrder("THEIRS", "0900000456", 20);
+		jdbc.sql("UPDATE orders SET status = 'COMPLETED', payment_status = 'PAID' WHERE code = 'TEST-12'").update();
+		jdbc.sql("UPDATE orders SET status = 'CANCELLED' WHERE code = 'TEST-11'").update();
+		jdbc.sql("UPDATE orders SET status = 'SHIPPED' WHERE code = 'TEST-10'").update();
 
 		list(customer, 1).andExpect(status().isOk())
 				.andExpect(jsonPath("$.total").value(12))
 				.andExpect(jsonPath("$.pages").value(2))
 				.andExpect(jsonPath("$.unfinished.length()").value(10))
-				.andExpect(jsonPath("$.unfinished[0]").value("DEMO-1"))
-				.andExpect(jsonPath("$.unfinished[9]").value("DEMO-10"))
+				.andExpect(jsonPath("$.unfinished[0]").value("TEST-1"))
+				.andExpect(jsonPath("$.unfinished[9]").value("TEST-10"))
 				.andExpect(jsonPath("$.orders.length()").value(10))
-				.andExpect(jsonPath("$.orders[0].code").value("DEMO-12"))
+				.andExpect(jsonPath("$.orders[0].code").value("TEST-12"))
 				.andExpect(jsonPath("$.orders[0].status").value("COMPLETED"))
 				.andExpect(jsonPath("$.orders[0].paymentStatus").value("PAID"))
 				.andExpect(jsonPath("$.orders[0].total").value(80000))
-				.andExpect(jsonPath("$.orders[9].code").value("DEMO-3"))
+				.andExpect(jsonPath("$.orders[9].code").value("TEST-3"))
 				.andExpect(jsonPath("$.orders[*].items[0].title", everyItem(is("Nhà giả kim"))));
 		list(customer, 2).andExpect(jsonPath("$.orders.length()").value(2))
-				.andExpect(jsonPath("$.orders[1].code").value("DEMO-1"));
+				.andExpect(jsonPath("$.orders[1].code").value("TEST-1"));
 		list(customer, 0).andExpect(status().isBadRequest());
 	}
 
@@ -190,7 +190,7 @@ class CustomerOrdersTest extends OrderTestBase {
 
 	@Test
 	void refusesGuestsAndTheOwner() throws Exception {
-		for (String address : List.of("/api/customer/orders", "/api/customer/orders/DEMO-ABCDEFGH")) {
+		for (String address : List.of("/api/customer/orders", "/api/customer/orders/ABCDEFGH")) {
 			mvc.perform(get(address)).andExpect(status().isUnauthorized());
 			mvc.perform(get(address).with(user("owner").roles("OWNER"))).andExpect(status().isUnauthorized());
 		}

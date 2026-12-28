@@ -149,8 +149,8 @@ class CustomerProfileTest {
 	@Test
 	void deletesTheAccountButKeepsItsOrders() throws Exception {
 		Cookie elsewhere = cookie(signIn(PHONE, PASSWORD));
-		addOrder("DEMO-MINE2345", PHONE);
-		addOrder("DEMO-THEIRS23", OTHER_PHONE);
+		addOrder("MINE2345", PHONE);
+		addOrder("THEIRS23", OTHER_PHONE);
 		String before = orders();
 
 		delete(PASSWORD).andExpect(status().isNoContent());
@@ -160,16 +160,16 @@ class CustomerProfileTest {
 		signIn(PHONE, PASSWORD).andExpect(status().isUnauthorized());
 		assertThat(orders()).isEqualTo(before);
 		assertThat(jdbc.sql("SELECT code FROM orders WHERE customer_id IS NULL").query(String.class).list())
-				.containsExactly("DEMO-MINE2345");
+				.containsExactly("MINE2345");
 		mvc.perform(post("/api/orders/lookup").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-				.content("{\"code\":\"DEMO-MINE2345\",\"phone\":\"" + PHONE + "\"}")).andExpect(status().isOk());
+				.content("{\"code\":\"MINE2345\",\"phone\":\"" + PHONE + "\"}")).andExpect(status().isOk());
 		expectOtherCustomerUnchanged();
 		register("Mẫu", PHONE);
 	}
 
 	@Test
 	void changesNoExistingOrder() throws Exception {
-		addOrder("DEMO-MINE2345", PHONE);
+		addOrder("MINE2345", PHONE);
 		String before = orders();
 		send("PUT", "/account", session, "{\"name\":\"Tên mới\",\"address\":" + ADDRESS + "}")
 				.andExpect(status().isOk());

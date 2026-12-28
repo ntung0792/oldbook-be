@@ -29,6 +29,14 @@ class OrderLookupTest extends OrderTestBase {
 
 	private static final String PHONE = "0900000123";
 
+	/** Codes had this prefix in stores that were installed in the former demo mode. */
+	@Test
+	void findsOlderOrdersWithAPrefixInTheCode() throws Exception {
+		place(order(book("Nhà giả kim", 55000, 1), 1, 55000)).andExpect(status().isCreated());
+		jdbc.sql("UPDATE orders SET code = 'DEMO-7KQ4M9XT'").update();
+		lookup("demo-7kq4m9xt", PHONE).andExpect(status().isOk());
+	}
+
 	@Test
 	void showsTheOrderWithPersonalDetailsPartlyHidden(CapturedOutput output) throws Exception {
 		String code = placeOrder("BANK_TRANSFER");
@@ -45,7 +53,7 @@ class OrderLookupTest extends OrderTestBase {
 				.andExpect(jsonPath("$.recipientName").value("N••••• T•• M••"))
 				.andExpect(jsonPath("$.phone").value("•••• ••• 123"))
 				.andExpect(jsonPath("$.address").value("••••••, Thành phố Hồ Chí Minh"))
-				.andExpect(jsonPath("$.bank.accountHolder").value("TAI KHOAN GIA"))
+				.andExpect(jsonPath("$.bank.accountHolder").value("NGUYEN THI MAU"))
 				.andReturn().getResponse().getContentAsString();
 		assertThat(answer).doesNotContain("Nguyễn", "Mẫu", PHONE, "Bến Thành", "Gọi trước");
 		assertThat(output).contains("POST /api/orders/lookup 200").doesNotContain(PHONE, code);
@@ -68,8 +76,8 @@ class OrderLookupTest extends OrderTestBase {
 	@Test
 	void givesTheSameAnswerForEveryFailure() throws Exception {
 		String code = placeOrder("CASH_ON_DELIVERY");
-		for (ResultActions answer : List.of(lookup(code, "0900000124"), lookup("DEMO-AAAAAAAA", PHONE),
-				lookup("DEMO-AAAAAAAA", "0900000124"), lookup(code, "not a phone number"))) {
+		for (ResultActions answer : List.of(lookup(code, "0900000124"), lookup("AAAAAAAA", PHONE),
+				lookup("AAAAAAAA", "0900000124"), lookup(code, "not a phone number"))) {
 			answer.andExpect(status().isNotFound())
 					.andExpect(content().json("{\"code\":\"NOT_FOUND\",\"fields\":[]}"));
 		}
@@ -91,7 +99,7 @@ class OrderLookupTest extends OrderTestBase {
 			lookup(code, PHONE).andExpect(status().isOk());
 		}
 		for (int i = 0; i < 5; i++) {
-			lookup("DEMO-AAAAAAAA", PHONE).andExpect(status().isNotFound());
+			lookup("AAAAAAAA", PHONE).andExpect(status().isNotFound());
 		}
 		lookup(code, PHONE).andExpect(status().isTooManyRequests())
 				.andExpect(jsonPath("$.code").value("TOO_MANY_ATTEMPTS"));
@@ -105,7 +113,7 @@ class OrderLookupTest extends OrderTestBase {
 
 	@Test
 	void doesNotAllowMoreGuessesAtTheSameMoment() throws Exception {
-		List<Integer> answers = together(12, i -> request("DEMO-AAAAAAAA", PHONE));
+		List<Integer> answers = together(12, i -> request("AAAAAAAA", PHONE));
 		assertThat(Collections.frequency(answers, 404)).isEqualTo(5);
 		assertThat(Collections.frequency(answers, 429)).isEqualTo(7);
 	}
