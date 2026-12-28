@@ -43,13 +43,14 @@ class OwnerCustomerController {
 
 	/**
 	 * @param phone missing when the account was created with Google
-	 * @param email saved by the customer and used to sign in, like the nickname. Nobody checked it.
+	 * @param email saved by the customer and used to sign in, like the nickname
+	 * @param emailVerified whether the customer proved that the address is theirs
 	 * @param contactPhone only for an account without the other number. Nobody checked that it belongs to the customer.
 	 * @param googleEmail can be missing although a Google account is linked
 	 * @param orders how many orders were placed with the account
 	 */
-	record CustomerRow(@NotNull Long id, @NotNull String name, String phone, String email, String nickname,
-			String contactPhone, @NotNull Boolean googleLinked, String googleEmail, @NotNull Instant registeredAt,
+	record CustomerRow(@NotNull Long id, @NotNull String name, String phone, String email,
+			@NotNull Boolean emailVerified, String nickname, String contactPhone, @NotNull Boolean googleLinked, String googleEmail, @NotNull Instant registeredAt,
 			@NotNull Integer orders, @NotNull Boolean disabled) {
 	}
 
@@ -57,8 +58,8 @@ class OwnerCustomerController {
 	 * @param email see CustomerRow, also for the contact number
 	 * @param address missing when the customer has not saved one
 	 */
-	record CustomerDetails(@NotNull Long id, @NotNull String name, String phone, String email, String nickname,
-			String contactPhone, @NotNull Boolean googleLinked, String googleEmail, Address address,
+	record CustomerDetails(@NotNull Long id, @NotNull String name, String phone, String email,
+			@NotNull Boolean emailVerified, String nickname, String contactPhone, @NotNull Boolean googleLinked, String googleEmail, Address address,
 			@NotNull Instant registeredAt, @NotNull Boolean disabled) {
 	}
 

@@ -1,10 +1,5 @@
 package com.oldbook.customer;
 
-import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
-import java.util.Base64;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -42,7 +37,6 @@ class PasswordResets {
 	private final StoreService store;
 	private final MailProperties mail;
 	private final Mailer mailer;
-	private final SecureRandom random = new SecureRandom();
 
 	PasswordResets(JdbcClient jdbc, CustomerService customers, StoreService store, MailProperties mail, Mailer mailer) {
 		this.jdbc = jdbc;
@@ -73,9 +67,9 @@ class PasswordResets {
 				SELECT id FROM customer
 				WHERE id = (SELECT customer_id FROM password_reset WHERE token_hash = :hash)
 				  AND password_hash IS NOT NULL AND temporary_until IS NULL AND disabled_at IS NULL FOR UPDATE
-				""").param("hash", hash(token)).query(Long.class).optional().orElseThrow(PasswordResets::expired);
+				""").param("hash", LinkSecret.hash(token)).query(Long.class).optional().orElseThrow(PasswordResets::expired);
 		int found = jdbc.sql("DELETE FROM password_reset WHERE token_hash = :hash AND valid_until > now()")
-				.param("hash", hash(token)).update();
+				.param("hash", LinkSecret.hash(token)).update();
 		if (found == 0) {
 			throw expired();
 		}
@@ -138,30 +132,19 @@ class PasswordResets {
 		if (!customers.get(waiting.customerId()).hasPassword()) {
 			return PasswordResetEmail.withGoogle(settings, mail.storeUrl());
 		}
-		byte[] bytes = new byte[32];
-		random.nextBytes(bytes);
-		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+		String token = LinkSecret.create();
 		// Saved before sending, so the link works as soon as the email arrives.
 		jdbc.sql("""
 				UPDATE password_reset SET token_hash = :hash, valid_until = now() + interval '30 minutes'
 				WHERE request = :request
-				""").param("hash", hash(token)).param("request", waiting.request()).update();
+				""").param("hash", LinkSecret.hash(token)).param("request", waiting.request()).update();
 		return PasswordResetEmail.withLink(settings, mail.storeUrl(), token);
 	}
 
-	private static String types(Throwable e) {
+	/** What went wrong, without messages. */
+	static String types(Throwable e) {
 		return Stream.iterate(e, Objects::nonNull, Throwable::getCause).limit(5)
 				.map(cause -> cause.getClass().getSimpleName())
 				.collect(Collectors.joining(" caused by "));
-	}
-
-	private static String hash(String token) {
-		try {
-			return Base64.getUrlEncoder().withoutPadding().encodeToString(
-					MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
-		}
-		catch (GeneralSecurityException e) {
-			throw new IllegalStateException(e);
-		}
 	}
 }

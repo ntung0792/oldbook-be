@@ -37,7 +37,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/customer")
 class CustomerController {
 
-	/** @param email can be missing, like the nickname. Both can be used to sign in. */
+	/** @param email can be missing, like the nickname. Both can be used to sign in, the address after it is verified. */
 	record Registration(
 			@NotNull @Size(min = 2, max = 100) String name,
 			@NotNull @Pattern(regexp = PhoneNumber.PATTERN) String phone,
@@ -74,12 +74,15 @@ class CustomerController {
 	private final AttemptLimiter limiter;
 	private final VisitorId visitorId;
 	private final SignIns signIns;
+	private final EmailVerifications verifications;
 
-	CustomerController(CustomerService customers, AttemptLimiter limiter, VisitorId visitorId, SignIns signIns) {
+	CustomerController(CustomerService customers, AttemptLimiter limiter, VisitorId visitorId, SignIns signIns,
+			EmailVerifications verifications) {
 		this.customers = customers;
 		this.limiter = limiter;
 		this.visitorId = visitorId;
 		this.signIns = signIns;
+		this.verifications = verifications;
 	}
 
 	@PostMapping("/account")
@@ -87,7 +90,13 @@ class CustomerController {
 	CustomerSession register(@Valid @RequestBody Registration input, HttpServletRequest request,
 			HttpServletResponse response) {
 		PasswordRules.check("password", input.password(), input.phone(), input.email(), input.nickname());
+		if (input.email() != null) {
+			verifications.requireOn();
+		}
 		limiter.count(Kind.REGISTRATION, visitorId.of(request.getRemoteAddr()));
+		if (input.email() != null) {
+			customers.countVerification(input.email());
+		}
 		long id = customers.register(input.name(), input.phone(), input.email(), input.nickname(),
 				input.password());
 		return start(id, () -> Role.CUSTOMER, response);

@@ -20,7 +20,11 @@ public class AttemptLimiter {
 		/** Failed sign-ins for one account, from any visitor. An unknown name is counted in the same way. */
 		CUSTOMER_PHONE(20, 60),
 		/** Requests for an email to reset the password: by one visitor, and for one account. */
-		PASSWORD_RESET(5, 60), PASSWORD_RESET_ACCOUNT(3, 60);
+		PASSWORD_RESET(5, 60), PASSWORD_RESET_ACCOUNT(3, 60),
+		/** Emails to verify an address: for one account, and to one address from any account. */
+		EMAIL_VERIFICATION(5, 60), EMAIL_VERIFICATION_ADDRESS(5, 60),
+		/** Links to verify an address that did not work, for one account. */
+		EMAIL_LINK(10, 15);
 
 		private final int limit;
 		private final int minutes;

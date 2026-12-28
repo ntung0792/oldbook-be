@@ -132,6 +132,11 @@ of these emails. The orders themselves do not change:
 docker compose exec -T db psql -U oldbook -c "DELETE FROM order_email WHERE kind = 'COMPLETED'"
 ```
 
+**The update that adds verified email addresses** keeps all data. Existing addresses still open their accounts, but links
+for a new password go only to verified ones. Customers verify their address in the account page, or by signing in with
+the Google account that has the same address. After a rollback, the older server sends links to addresses that are not
+verified again.
+
 To roll back, put the old versions back in `.env` and run the same command. The older server also works with the newer
 database, unless the notes of an update say otherwise. In that case, restore the backup from step 1.
 
@@ -206,9 +211,9 @@ This replaces the username and the password, and signs out the owner everywhere.
 
 ## Help a customer who forgot the password
 
-With [emails](#emails-about-orders) turned on, customers help themselves: "Quên mật khẩu?" sends a link to the email address
-of the account. It works once, for 30 minutes. If an account has no email address, or emails are off, the customer calls
-you. Nobody can look up a password, not even the owner.
+With [emails](#emails-about-orders) turned on, customers help themselves: "Quên mật khẩu?" sends a link to the verified
+email address of the account. It works once, for 30 minutes. If an account has no verified address, or emails are off,
+the customer calls you. Nobody can look up a password, not even the owner.
 
 1. Ask for the phone number of the account and end the call.
 2. In the owner area, open "Khách hàng", search for the phone number and open the customer.
@@ -219,7 +224,7 @@ you. Nobody can look up a password, not even the owner.
 5. The customer signs in with it and chooses a new password. Until then, the account stays closed, also for Google.
 
 Customers who signed up with Google have no password, unless they created one in the account. Without one, they get help
-from Google. An email address or a nickname is no proof, because customers enter them without a check.
+from Google. An email address or a nickname is no proof, because anyone can know them. The same is true for an email from the customer.
 
 The temporary password works for 24 hours. If it is lost or too old, create another one, which replaces it. Creating one
 signs the customer out everywhere and ends the pause after too many failed attempts for that account.

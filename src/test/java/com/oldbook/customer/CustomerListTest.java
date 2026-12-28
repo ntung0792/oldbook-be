@@ -106,7 +106,26 @@ class CustomerListTest {
 					.andExpect(jsonPath("$.customers[0].nickname").value("Mot.Sach"));
 		}
 		open(first).andExpect(jsonPath("$.email").value("saved@example.org"))
+				.andExpect(jsonPath("$.emailVerified").value(false))
 				.andExpect(jsonPath("$.nickname").value("Mot.Sach")).andExpect(jsonPath("$.googleEmail").isEmpty());
+	}
+
+	@Test
+	void showsWhetherAnAddressIsVerified() throws Exception {
+		jdbc.sql("INSERT INTO email_verification (customer_id, address) VALUES (:id, 'new@example.org')")
+				.param("id", first).update();
+		list("new@").andExpect(jsonPath("$.customers[0].email").value("new@example.org"))
+				.andExpect(jsonPath("$.customers[0].emailVerified").value(false));
+		open(first).andExpect(jsonPath("$.email").value("new@example.org"))
+				.andExpect(jsonPath("$.emailVerified").value(false));
+
+		// The verified address stays until the new one is verified.
+		jdbc.sql("UPDATE customer SET account_email = 'a@example.org', verified_email = 'a@example.org' WHERE id = :id")
+				.param("id", first).update();
+		list("a@ex").andExpect(jsonPath("$.customers[0].email").value("a@example.org"))
+				.andExpect(jsonPath("$.customers[0].emailVerified").value(true));
+		open(first).andExpect(jsonPath("$.email").value("a@example.org"))
+				.andExpect(jsonPath("$.emailVerified").value(true));
 	}
 
 	@Test

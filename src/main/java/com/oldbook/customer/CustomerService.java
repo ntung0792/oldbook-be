@@ -1,5 +1,6 @@
 package com.oldbook.customer;
 
+import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** The accounts of customers. */
@@ -47,12 +49,16 @@ public class CustomerService {
 	 * The address is complete, or all three parts are missing.
 	 *
 	 * @param phone missing when the account was created with Google. Then it has no password either.
-	 * @param accountEmail can be used to sign in, like the nickname. Nobody checked that it belongs to the customer.
+	 * @param accountEmail can be used to sign in, like the nickname
+	 * @param emailVerified whether the customer proved that this address is theirs. Addresses from before this check are
+	 *        not verified.
+	 * @param pendingEmail replaces the other address as soon as the customer verifies it. Until then it opens nothing.
 	 * @param contactPhone never used to sign in, because nobody checked it
 	 * @param googleEmail can be missing although a Google account is linked
 	 */
-	record Customer(String name, String phone, String accountEmail, String nickname, String contactPhone,
-			String province, String ward, String street, boolean googleLinked, String googleEmail) {
+	record Customer(String name, String phone, String accountEmail, boolean emailVerified, String pendingEmail,
+			String nickname, String contactPhone, String province, String ward, String street,
+			boolean googleLinked, String googleEmail) {
 
 		boolean hasPassword() {
 			return phone != null;
@@ -92,7 +98,7 @@ public class CustomerService {
 		return id.map(this::attemptsFor).orElseGet(() -> visitorId.hash("customer-name", name.toString()));
 	}
 
-	private String attemptsFor(long id) {
+	String attemptsFor(long id) {
 		return visitorId.hash("customer-id", String.valueOf(id));
 	}
 
@@ -107,16 +113,79 @@ public class CustomerService {
 				.param("id", id).query(Long.class).optional().orElseThrow(CurrentLogin::signInRequired);
 	}
 
-	/** The address for emails to the customer: the one saved in the account, or else the one from Google. */
+	/**
+	 * The address for emails about orders. A verified one comes first, then what the customer entered last, and then the
+	 * one from Google.
+	 */
 	public Optional<String> email(long id) {
 		Customer customer = get(id);
-		return Optional.ofNullable(customer.accountEmail()).or(() -> usableGoogleEmail(customer));
+		return Optional.ofNullable(customer.accountEmail()).filter(email -> customer.emailVerified())
+				.or(() -> Optional.ofNullable(customer.pendingEmail()))
+				.or(() -> Optional.ofNullable(customer.accountEmail()))
+				.or(() -> usableGoogleEmail(customer));
 	}
 
-	/** Where to send the link for a new password. Empty when there is no address, or only the owner can help. */
+	/**
+	 * Where to send the link for a new password. Only an address that is proven to belong to the customer counts, because
+	 * the link opens the account. Google's address is proven too. Empty when only the owner can help.
+	 */
 	Optional<String> emailForReset(long id) {
 		return jdbc.sql("SELECT id FROM customer WHERE id = :id AND temporary_until IS NULL AND disabled_at IS NULL")
-				.param("id", id).query(Long.class).optional().flatMap(this::email);
+				.param("id", id).query(Long.class).optional().map(this::get)
+				.flatMap(customer -> customer.emailVerified() ? Optional.of(customer.accountEmail())
+						: usableGoogleEmail(customer));
+	}
+
+	/** The address that the customer still has to verify. */
+	Optional<String> unverifiedEmail(long id) {
+		Customer customer = get(id);
+		return Optional.ofNullable(customer.pendingEmail())
+				.or(() -> Optional.ofNullable(customer.accountEmail()).filter(email -> !customer.emailVerified()));
+	}
+
+	/** Do not call this inside a transaction. */
+	void countVerification(long id, String address) {
+		limiter.count(Kind.EMAIL_VERIFICATION, attemptsFor(id));
+		countVerification(address);
+	}
+
+	/** For an account that does not exist yet. Nobody can use the store to fill the mailbox of someone else. */
+	void countVerification(String address) {
+		limiter.count(Kind.EMAIL_VERIFICATION_ADDRESS, visitorId.hash("email", address));
+	}
+
+	/** The address waits, and an email with a link goes to it. An earlier link stops working. */
+	void askToVerify(long id, String address) {
+		jdbc.sql("""
+				INSERT INTO email_verification (customer_id, address) SELECT id, :address FROM customer WHERE id = :id
+				ON CONFLICT (customer_id) DO UPDATE SET address = excluded.address, request = DEFAULT,
+				    created_at = DEFAULT, attempts = DEFAULT, next_attempt_at = DEFAULT, token_hash = NULL,
+				    valid_until = NULL
+				""").param("id", id).param("address", address).update();
+	}
+
+	/** Makes other changes of the account wait until the current transaction ends. */
+	@Transactional(propagation = Propagation.MANDATORY)
+	void lock(long id) {
+		jdbc.sql("""
+				SELECT id FROM customer WHERE id = :id AND temporary_until IS NULL AND disabled_at IS NULL FOR UPDATE
+				""")
+				.param("id", id).query(Long.class).optional().orElseThrow(CurrentLogin::signInRequired);
+	}
+
+	/** The account opens with this address from now on, and links for a new password go to it. */
+	@Transactional(propagation = Propagation.MANDATORY)
+	void saveVerifiedEmail(long id, String address) {
+		try {
+			jdbc.sql("UPDATE customer SET account_email = :address, verified_email = :address WHERE id = :id")
+					.param("address", address).param("id", id).update();
+		}
+		catch (DuplicateKeyException e) {
+			// Another account got it at this moment.
+			throw new ApiException(HttpStatus.CONFLICT, "EMAIL_TAKEN");
+		}
+		// A link that was sent to the old address stops working.
+		forgetReset(id);
 	}
 
 	private static Optional<String> usableGoogleEmail(Customer customer) {
@@ -137,24 +206,27 @@ public class CustomerService {
 	}
 
 	/**
-	 * Creates an account and returns its id. The database makes sure that a phone number, an email address or a nickname
-	 * has only one.
+	 * Creates an account and returns its id. The database makes sure that a phone number or a nickname has only one.
 	 *
-	 * @param email can be missing, like the nickname
+	 * @param email can be missing, like the nickname. The customer still has to verify it.
 	 */
+	@Transactional
 	long register(String name, String phone, String email, String nickname, String password) {
-		return jdbc.sql("""
-				INSERT INTO customer (name, phone, account_email, nickname, password_hash)
-				VALUES (:name, :phone, :email, :nickname, :hash) ON CONFLICT DO NOTHING RETURNING id
+		long id = jdbc.sql("""
+				INSERT INTO customer (name, phone, nickname, password_hash)
+				VALUES (:name, :phone, :nickname, :hash) ON CONFLICT DO NOTHING RETURNING id
 				""")
 				.param("name", name)
 				.param("phone", phone)
-				.param("email", email)
 				.param("nickname", nickname)
 				.param("hash", passwords.hash(password))
 				.query(Long.class)
 				.optional()
-				.orElseThrow(() -> taken(0, phone, email, nickname));
+				.orElseThrow(() -> taken(0, phone));
+		if (email != null) {
+			askToVerify(id, email);
+		}
+		return id;
 	}
 
 	/**
@@ -199,7 +271,9 @@ public class CustomerService {
 
 	Customer get(long id) {
 		return jdbc.sql("""
-				SELECT name, phone, account_email, nickname, contact_phone, province, ward, street,
+				SELECT name, phone, account_email, coalesce(account_email = verified_email, false) AS email_verified,
+				       (SELECT address FROM email_verification v WHERE v.customer_id = customer.id) AS pending_email,
+				       nickname, contact_phone, province, ward, street,
 				       subject IS NOT NULL AS google_linked, email AS google_email
 				FROM customer LEFT JOIN external_identity ON customer_id = customer.id AND provider = 'GOOGLE'
 				WHERE customer.id = :id
@@ -232,17 +306,26 @@ public class CustomerService {
 			jdbc.sql("UPDATE customer SET phone = :phone WHERE id = :id").param("phone", phone).param("id", id).update();
 		}
 		catch (DuplicateKeyException e) {
-			throw taken(id, phone, null, null);
+			throw taken(id, phone);
 		}
 	}
 
-	/** Changes the other names used to sign in. A missing one is removed. A link sent to the old address stops working. */
+	/** Whether the customer has to verify this address before the account uses it. */
+	boolean isNewEmail(long id, String email) {
+		Customer customer = get(id);
+		return email != null && !email.equals(customer.accountEmail()) && !email.equals(customer.pendingEmail());
+	}
+
+	/**
+	 * Changes the other names used to sign in. A missing one is removed. A new address waits until it is verified, and the
+	 * old one stays until then. A link for a new password that was sent before stops working.
+	 */
+	@Transactional
 	void changeNames(long id, String email, String nickname) {
 		try {
-			// One statement, because a transaction could not find out which name is taken after a failure.
 			jdbc.sql("""
-					WITH forgotten AS (DELETE FROM password_reset WHERE customer_id = :id)
-					UPDATE customer SET account_email = :email, nickname = :nickname WHERE id = :id
+					UPDATE customer SET nickname = :nickname,
+					    account_email = CASE WHEN CAST(:email AS text) IS NOT NULL THEN account_email END WHERE id = :id
 					""")
 					.param("email", email)
 					.param("nickname", nickname)
@@ -250,7 +333,16 @@ public class CustomerService {
 					.update();
 		}
 		catch (DuplicateKeyException e) {
-			throw taken(id, null, email, nickname);
+			throw ApiException.invalid("nickname", "NICKNAME_TAKEN");
+		}
+		forgetReset(id);
+		if (isNewEmail(id, email)) {
+			askToVerify(id, email);
+		}
+		else {
+			// The customer keeps the current address, or wants none.
+			jdbc.sql("DELETE FROM email_verification WHERE customer_id = :id AND address IS DISTINCT FROM :email")
+					.param("id", id).param("email", email, Types.VARCHAR).update();
 		}
 	}
 
@@ -275,19 +367,38 @@ public class CustomerService {
 					.update();
 		}
 		catch (DuplicateKeyException e) {
-			throw taken(id, phone, null, null);
+			throw taken(id, phone);
 		}
 		if (changed == 0) {
 			throw CurrentLogin.signInRequired();
 		}
 	}
 
-	/** Lets the customer sign in with Google's email address and the password. An address in the account stays. */
-	void useGoogleEmail(long id) {
+	/**
+	 * Google's address counts as verified when the customer entered the same one for the account. Call this only after
+	 * Google's token was checked: it says that Google verified the address, see GoogleProof.
+	 *
+	 * @param add also adds it to an account without an address, so the customer can sign in with it and the password
+	 */
+	void useGoogleEmail(long id, boolean add) {
 		usableGoogleEmail(get(id)).ifPresent(email -> {
 			try {
-				jdbc.sql("UPDATE customer SET account_email = lower(:email) WHERE id = :id AND account_email IS NULL")
+				jdbc.sql("""
+						WITH verified AS (
+						    UPDATE customer SET account_email = lower(:email), verified_email = lower(:email)
+						    WHERE id = :id AND password_hash IS NOT NULL
+						      AND (account_email IS NULL OR account_email IS DISTINCT FROM verified_email
+						          OR account_email <> lower(:email))
+						      AND (account_email = lower(:email) OR account_email IS NULL AND :add OR EXISTS (
+						          SELECT 1 FROM email_verification
+						          WHERE customer_id = customer.id AND address = lower(:email)))
+						    RETURNING id),
+						forgotten AS (DELETE FROM password_reset USING verified WHERE customer_id = verified.id)
+						DELETE FROM email_verification USING verified
+						WHERE customer_id = verified.id AND address = lower(:email)
+						""")
 						.param("email", email)
+						.param("add", add)
 						.param("id", id)
 						.update();
 			}
@@ -297,15 +408,10 @@ public class CustomerService {
 		});
 	}
 
-	/** Says which of the values belongs to another account. */
-	private ApiException taken(long id, String phone, String email, String nickname) {
-		if (phone != null && find(new SignInName(phone, "", "")).filter(other -> other != id).isPresent()) {
-			return ApiException.invalid("phone", "PHONE_TAKEN");
-		}
-		if (email != null && find(new SignInName("", email, "")).filter(other -> other != id).isPresent()) {
-			return ApiException.invalid("email", "EMAIL_TAKEN");
-		}
-		return ApiException.invalid("nickname", "NICKNAME_TAKEN");
+	/** Says whether the phone number belongs to another account. Otherwise it is the nickname. */
+	private ApiException taken(long id, String phone) {
+		return find(new SignInName(phone, "", "")).filter(other -> other != id).isPresent()
+				? ApiException.invalid("phone", "PHONE_TAKEN") : ApiException.invalid("nickname", "NICKNAME_TAKEN");
 	}
 
 	/** Also refuses when the account has no password. Returns the hash it compared. */
@@ -333,7 +439,8 @@ public class CustomerService {
 
 	private void checkNewPassword(long id, String newPassword) {
 		Customer customer = get(id);
-		PasswordRules.check("newPassword", newPassword, customer.phone(), customer.accountEmail(), customer.nickname());
+		PasswordRules.check("newPassword", newPassword, customer.phone(), customer.accountEmail(),
+				customer.pendingEmail(), customer.nickname());
 	}
 
 	/** Changes the password and signs the customer out everywhere. */
@@ -360,15 +467,17 @@ public class CustomerService {
 		String cleaned = text == null ? "" : text;
 		String matches = """
 				FROM customer LEFT JOIN external_identity ON customer_id = customer.id AND provider = 'GOOGLE'
+				    LEFT JOIN email_verification v ON v.customer_id = customer.id
 				WHERE name_search LIKE :name ESCAPE '!' OR strpos(coalesce(phone, contact_phone), nullif(:phone, '')) > 0
 				   OR strpos(lower(email), lower(:text)) > 0 OR strpos(account_email, lower(:text)) > 0
-				   OR strpos(lower(nickname), lower(:text)) > 0
+				   OR strpos(address, lower(:text)) > 0 OR strpos(lower(nickname), lower(:text)) > 0
 				""";
 		Map<String, Object> search = Map.of("name", Text.searchPattern(cleaned), "phone",
 				PhoneNumber.normalize(cleaned), "text", cleaned);
 		long total = jdbc.sql("SELECT count(*) " + matches).params(search).query(Long.class).single();
 		List<CustomerRow> rows = jdbc.sql("""
-				SELECT customer.id, name, phone, account_email AS email, nickname, contact_phone,
+				SELECT customer.id, name, phone, coalesce(account_email, address) AS email,
+				       coalesce(account_email = verified_email, false) AS email_verified, nickname, contact_phone,
 				       subject IS NOT NULL AS google_linked, email AS google_email,
 				       customer.created_at AS registered_at, disabled_at IS NOT NULL AS disabled,
 				       (SELECT count(*) FROM orders WHERE orders.customer_id = customer.id) AS orders
@@ -384,16 +493,18 @@ public class CustomerService {
 	/** Everything the owner may see about one customer. */
 	CustomerDetails details(long id) {
 		return jdbc.sql("""
-				SELECT name, phone, account_email, nickname, contact_phone, subject IS NOT NULL AS google_linked,
-				       email AS google_email, province, ward, street, customer.created_at AS registered_at,
-				       disabled_at IS NOT NULL AS disabled
+				SELECT name, phone, coalesce(account_email, address) AS account_email,
+				       coalesce(account_email = verified_email, false) AS email_verified, nickname, contact_phone,
+				       subject IS NOT NULL AS google_linked, email AS google_email, province, ward, street,
+				       customer.created_at AS registered_at, disabled_at IS NOT NULL AS disabled
 				FROM customer LEFT JOIN external_identity ON customer_id = customer.id AND provider = 'GOOGLE'
+				    LEFT JOIN email_verification v ON v.customer_id = customer.id
 				WHERE customer.id = :id
 				""")
 				.param("id", id)
 				.query((row, number) -> new CustomerDetails(id, row.getString("name"), row.getString("phone"),
-						row.getString("account_email"), row.getString("nickname"), row.getString("contact_phone"),
-						row.getBoolean("google_linked"), row.getString("google_email"),
+						row.getString("account_email"), row.getBoolean("email_verified"), row.getString("nickname"),
+						row.getString("contact_phone"), row.getBoolean("google_linked"), row.getString("google_email"),
 						row.getString("province") == null ? null
 								: new Address(row.getString("province"), row.getString("ward"), row.getString("street")),
 						row.getTimestamp("registered_at").toInstant(), row.getBoolean("disabled")))
