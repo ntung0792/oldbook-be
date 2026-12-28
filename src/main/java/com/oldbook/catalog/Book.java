@@ -9,6 +9,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
+import org.hibernate.annotations.Formula;
 
 @Entity
 public class Book {
@@ -26,6 +27,10 @@ public class Book {
 
 	@Enumerated(EnumType.STRING)
 	private BookCondition condition;
+
+	/** Only for sorting: 1 is the best condition. The database keeps the names, which have no useful order. */
+	@Formula("case condition when 'LIKE_NEW' then 1 when 'GOOD' then 2 when 'FAIR' then 3 else 4 end")
+	private int conditionRank;
 
 	private String conditionNotes;
 

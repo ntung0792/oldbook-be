@@ -116,6 +116,17 @@ class CatalogueTest {
 	}
 
 	@Test
+	void sortsTheBestConditionFirst() throws Exception {
+		book("Khá").condition("FAIR").save();
+		book("Tốt, cũ hơn").condition("GOOD").save();
+		book("Cũ nhiều").condition("WORN").save();
+		book("Như mới").condition("LIKE_NEW").save();
+		book("Tốt, mới hơn").condition("GOOD").save();
+		expectTitles("sort=CONDITION", "Như mới", "Tốt, mới hơn", "Tốt, cũ hơn", "Khá", "Cũ nhiều");
+		expectTitles("sort=CONDITION&q=tot", "Tốt, mới hơn", "Tốt, cũ hơn");
+	}
+
+	@Test
 	void showsEveryBookOnceWhenPricesAreEqual() throws Exception {
 		for (int i = 1; i <= 14; i++) {
 			book("Sách " + i).save();
@@ -215,7 +226,8 @@ class CatalogueTest {
 		jdbc.sql("INSERT INTO book_photo (id, book_id, position) SELECT gen_random_uuid(), id, 0 FROM book").update();
 		list("?q=warm-up");
 		for (String query : new String[] { "", "?q=nguyen van 4999", "?q=van&condition=GOOD&minPrice=2000&page=300",
-				"?q=khong co", "?sort=TITLE_ASC&page=300", "?q=van&sort=PRICE_DESC" }) {
+				"?q=khong co", "?sort=TITLE_ASC&page=300", "?q=van&sort=PRICE_DESC",
+				"?sort=CONDITION&page=300" }) {
 			long start = System.nanoTime();
 			list(query);
 			long millis = (System.nanoTime() - start) / 1_000_000;

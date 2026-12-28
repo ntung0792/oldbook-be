@@ -8,7 +8,8 @@ public enum BookSort {
 	TITLE_ASC(Sort.by("title").ascending()),
 	TITLE_DESC(Sort.by("title").descending()),
 	PRICE_ASC(Sort.by("price").ascending()),
-	PRICE_DESC(Sort.by("price").descending());
+	PRICE_DESC(Sort.by("price").descending()),
+	CONDITION(Sort.by("conditionRank"));
 
 	private final Sort sort;
 
