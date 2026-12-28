@@ -44,8 +44,12 @@ class OrderController {
 			@NotNull PaymentMethod paymentMethod, BankDetails bank) {
 	}
 
-	/** A wrong value of any kind only gives "not found", so the answer never tells which one is wrong. */
-	record LookupInput(@NotNull @Size(max = 100) String code, @NotNull @Size(max = 100) String phone) {
+	/**
+	 * A wrong value of any kind only gives "not found", so the answer never tells which one is wrong.
+	 *
+	 * @param phone optional. The answer contains a part of the recipient's details only with it.
+	 */
+	record LookupInput(@NotNull @Size(max = 100) String code, @Size(max = 100) String phone) {
 
 		LookupInput {
 			code = Text.clean(code);
@@ -99,6 +103,6 @@ class OrderController {
 	FoundOrder lookup(@Valid @RequestBody LookupInput input, HttpServletRequest request) {
 		Order order = limiter.run(Kind.LOOKUP, visitorId.of(request.getRemoteAddr()),
 				() -> orders.find(input.code(), input.phone()));
-		return FoundOrder.of(order, store.settings().bank());
+		return FoundOrder.of(order, store.settings().bank(), input.phone() != null);
 	}
 }

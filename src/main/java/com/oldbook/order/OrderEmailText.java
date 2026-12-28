@@ -25,6 +25,8 @@ record OrderEmailText(String subject, String html, String plain) {
 	/** @param storeUrl without a slash at the end */
 	static OrderEmailText of(Kind kind, Order order, StoreSettings store, String storeUrl) {
 		String code = order.getCode();
+		// Browsers do not send the part after # to the server, so the code never appears in its logs.
+		String orderUrl = storeUrl + "/tra-cuu#" + code;
 		Builder email = new Builder(store.name());
 		return switch (kind) {
 			case PLACED -> {
@@ -33,19 +35,17 @@ record OrderEmailText(String subject, String html, String plain) {
 				if (order.awaitsTransfer()) {
 					email.transfer(store.bank(), order);
 				}
-				email.books(order).payment(order).button("Xem đơn hàng", storeUrl + "/tra-cuu")
-						.small("Bạn cần mã đơn và số điện thoại đã đặt để xem đơn.")
-						.contact(store);
+				email.books(order).payment(order).button("Xem đơn hàng", orderUrl).contact(store);
 				yield email.build("Tiệm đã nhận đơn " + code);
 			}
 			case CONFIRMED -> email.paragraph("Tiệm đã xác nhận đơn của bạn và đang đóng gói sách.")
 					.highlight("Mã đơn hàng", code, null)
-					.books(order).payment(order).button("Xem đơn hàng", storeUrl + "/tra-cuu").contact(store)
+					.books(order).payment(order).button("Xem đơn hàng", orderUrl).contact(store)
 					.build("Đơn " + code + " đã được xác nhận");
 			case SHIPPED -> email.paragraph("Tiệm đã gửi sách cho bạn.")
 					.highlight("Mã vận đơn", order.getShippingCode(), order.getCarrier())
 					.paragraph("Đơn hàng " + code + ".")
-					.payment(order).button("Xem đơn hàng", storeUrl + "/tra-cuu").contact(store)
+					.payment(order).button("Xem đơn hàng", orderUrl).contact(store)
 					.build("Đơn " + code + " đang được giao");
 			case CANCELLED -> {
 				email.paragraph("Đơn hàng " + code + " của bạn đã bị hủy.").books(order);
