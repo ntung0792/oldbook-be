@@ -47,7 +47,7 @@ abstract class OrderTestBase {
 		jdbc.sql("""
 				UPDATE store_setting SET delivery_fee = 30000,
 				    bank_name = 'Ngân hàng A', bank_account_number = '0000 0000 0000',
-				    bank_account_holder = 'NGUYEN THI MAU'
+				    bank_account_holder = 'NGUYEN THI MAU', bank_qr_code = NULL
 				""").update();
 	}
 

@@ -20,16 +20,21 @@ public class StoreService {
 						row.getString("email"),
 						row.getObject("delivery_fee", Integer.class),
 						new BankDetails(row.getString("bank_name"), row.getString("bank_account_number"),
-								row.getString("bank_account_holder"))))
+								row.getString("bank_account_holder"), row.getString("bank_qr_code"))))
 				.single();
 	}
 
 	/** Replaces all settings. Without bank details, customers can only pay in cash. */
 	void save(String name, String address, String phone, String email, Integer deliveryFee, BankDetails bank) {
 		BankDetails saved = bank == null ? BankDetails.EMPTY : bank;
+		String qrCode = textOrNull(saved.qrCode());
+		if (qrCode != null) {
+			QrPicture.check(qrCode);
+		}
 		jdbc.sql("""
 				UPDATE store_setting SET name = :name, address = :address, phone = :phone, email = :email,
-				    delivery_fee = :fee, bank_name = :bank, bank_account_number = :number, bank_account_holder = :holder
+				    delivery_fee = :fee, bank_name = :bank, bank_account_number = :number, bank_account_holder = :holder,
+				    bank_qr_code = :qrCode
 				""")
 				.param("name", name.strip())
 				.param("address", textOrNull(address))
@@ -39,6 +44,7 @@ public class StoreService {
 				.param("bank", textOrNull(saved.bankName()))
 				.param("number", textOrNull(saved.accountNumber()))
 				.param("holder", textOrNull(saved.accountHolder()))
+				.param("qrCode", qrCode)
 				.update();
 	}
 
