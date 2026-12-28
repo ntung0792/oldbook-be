@@ -50,7 +50,7 @@ class OwnerCustomerController {
 	 */
 	record CustomerRow(@NotNull Long id, @NotNull String name, String phone, String email, String nickname,
 			String contactPhone, @NotNull Boolean googleLinked, String googleEmail, @NotNull Instant registeredAt,
-			@NotNull Integer orders, 			@NotNull Boolean disabled) {
+			@NotNull Integer orders, @NotNull Boolean disabled) {
 	}
 
 	/**
