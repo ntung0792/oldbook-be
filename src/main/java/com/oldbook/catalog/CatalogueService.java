@@ -20,7 +20,6 @@ import com.oldbook.store.StoreService;
 import com.oldbook.store.StoreSettings;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,13 +52,13 @@ public class CatalogueService {
 		return CategoryWithCount.sorted(categories.findAvailableWithCount());
 	}
 
-	/** Books that can be bought now, newest first. */
-	BookList search(Filter filter, int page) {
+	/** Books that can be bought now. */
+	BookList search(Filter filter, BookSort sort, int page) {
 		List<BookCondition> conditions = filter.conditions().isEmpty() ? List.of(BookCondition.values())
 				: filter.conditions();
 		Page<Book> found = books.searchAvailable(Text.searchPattern(filter.text()), filter.categories().isEmpty(),
 				filter.categories(), conditions, filter.minPrice(), filter.maxPrice(),
-				PageRequest.of(page - 1, PAGE_SIZE, Sort.by(Sort.Direction.DESC, "id")));
+				PageRequest.of(page - 1, PAGE_SIZE, sort.sort()));
 		return new BookList(cards(found.getContent()), found.getTotalElements(), found.getTotalPages());
 	}
 
