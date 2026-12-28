@@ -19,7 +19,7 @@ class OrderEmails {
 
 	/** NEW_ORDER goes to the owner, all others to the customer. */
 	enum Kind {
-		PLACED, CONFIRMED, SHIPPED, CANCELLED, NEW_ORDER
+		PLACED, CONFIRMED, SHIPPED, COMPLETED, CANCELLED, NEW_ORDER
 	}
 
 	/** RETRYING: at least one attempt has failed, and the store tries again. */

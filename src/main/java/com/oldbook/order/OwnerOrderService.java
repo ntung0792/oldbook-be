@@ -78,9 +78,10 @@ class OwnerOrderService {
 			switch (status) {
 				case CONFIRMED -> emails.add(order, Kind.CONFIRMED);
 				case SHIPPED -> emails.add(order, Kind.SHIPPED);
+				case COMPLETED -> emails.add(order, Kind.COMPLETED);
 				case CANCELLED -> emails.add(order, Kind.CANCELLED);
-				default -> {
-					// The customer already has the books.
+				case NEW -> {
+					// No order goes back to this status.
 				}
 			}
 		});
