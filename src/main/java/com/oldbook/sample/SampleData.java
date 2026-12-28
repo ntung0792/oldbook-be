@@ -76,7 +76,8 @@ class SampleData {
 	private void addSampleData(List<SampleBook> books, List<List<UUID>> photoIds) {
 		// Nobody can receive money through this account.
 		jdbc.sql("""
-				UPDATE store_setting SET phone = '0900 000 000', email = 'lienhe@example.com', delivery_fee = 30000,
+				UPDATE store_setting SET address = '12 Đường Mẫu, Phường Mẫu, Hà Nội', phone = '0900 000 000',
+				    email = 'lienhe@example.com', delivery_fee = 30000,
 				    bank_name = 'Ngân hàng A', bank_account_number = '0000 0000 0000',
 				    bank_account_holder = 'NGUYEN VAN A'
 				""").update();

@@ -35,7 +35,7 @@ class StoreSettingsTest {
 	@BeforeEach
 	void clear() {
 		jdbc.sql("""
-				UPDATE store_setting SET name = DEFAULT, phone = NULL, email = NULL, delivery_fee = NULL,
+				UPDATE store_setting SET name = DEFAULT, address = NULL, phone = NULL, email = NULL, delivery_fee = NULL,
 				    bank_name = NULL, bank_account_number = NULL, bank_account_holder = NULL
 				""").update();
 	}
@@ -69,10 +69,21 @@ class StoreSettingsTest {
 	void showsVisitorsTheContactDetailsButNotTheBankDetails() throws Exception {
 		save("30000", FULL_BANK).andExpect(status().isOk());
 		String answer = store().andExpect(jsonPath("$.name").value("Tiệm A"))
+				.andExpect(jsonPath("$.address").value("12 Đường Mẫu, Hà Nội"))
 				.andExpect(jsonPath("$.phone").value("0900 000 000"))
 				.andExpect(jsonPath("$.email").value("a@example.com"))
 				.andReturn().getResponse().getContentAsString();
 		assertThat(answer).doesNotContain("bankName", "account", "NGUYEN VAN A");
+	}
+
+	@Test
+	void worksWithoutAnAddressAndRefusesALongOne() throws Exception {
+		String input = "{\"name\":\"A\",\"phone\":\"0900 000 000\",\"address\":\"%s\"}";
+		saveAs(input.formatted(" ")).andExpect(status().isOk());
+		store().andExpect(jsonPath("$.address").isEmpty());
+		saveAs(input.formatted("a".repeat(201))).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields[0].field").value("address"))
+				.andExpect(jsonPath("$.fields[0].code").value("LENGTH"));
 	}
 
 	@Test
@@ -121,7 +132,13 @@ class StoreSettingsTest {
 		return mvc.perform(put("/api/admin/settings").with(user("owner").roles("OWNER")).with(csrf())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
-						{"name":" Tiệm A ","phone":"0900 000 000","email":"a@example.com","deliveryFee":%s,"bank":%s}"""
+						{"name":" Tiệm A ","address":" 12 Đường Mẫu, Hà Nội ","phone":"0900 000 000",
+						"email":"a@example.com","deliveryFee":%s,"bank":%s}"""
 						.formatted(fee, bank)));
+	}
+
+	ResultActions saveAs(String input) throws Exception {
+		return mvc.perform(put("/api/admin/settings").with(user("owner").roles("OWNER")).with(csrf())
+				.contentType(MediaType.APPLICATION_JSON).content(input));
 	}
 }
