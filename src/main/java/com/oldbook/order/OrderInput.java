@@ -3,6 +3,7 @@ package com.oldbook.order;
 import java.util.List;
 import java.util.UUID;
 
+import com.oldbook.common.EmailAddress;
 import com.oldbook.common.PhoneNumber;
 import com.oldbook.common.Province;
 import com.oldbook.common.Text;
@@ -20,6 +21,7 @@ import jakarta.validation.constraints.Size;
  *
  * @param idempotencyKey a random value that the browser creates once for each order it reviews
  * @param deliveryFee the fee the customer saw
+ * @param email missing when the customer wants no emails about the order
  * @param forAccount whether the page said that the order goes to the customer's account. Missing means no.
  */
 record OrderInput(
@@ -28,6 +30,7 @@ record OrderInput(
 		@NotNull Integer deliveryFee,
 		@NotNull @Size(min = 2, max = 100) String recipientName,
 		@NotNull @Pattern(regexp = PhoneNumber.PATTERN) String phone,
+		@Size(max = EmailAddress.MAX_LENGTH) @Pattern(regexp = EmailAddress.PATTERN) String email,
 		@NotNull Province province,
 		@NotNull @Size(max = 100) String ward,
 		@NotNull @Size(min = 5, max = 200) String street,
@@ -43,6 +46,7 @@ record OrderInput(
 		recipientName = Text.clean(recipientName);
 		phone = Text.clean(phone);
 		phone = phone == null ? null : PhoneNumber.normalize(phone);
+		email = Text.clean(email);
 		ward = Text.clean(ward);
 		street = Text.clean(street);
 		deliveryNote = Text.clean(deliveryNote);

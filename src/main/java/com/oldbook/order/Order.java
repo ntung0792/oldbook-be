@@ -56,6 +56,9 @@ class Order {
 
 	private String phone;
 
+	/** Missing when the customer entered none. */
+	private String email;
+
 	private String province;
 
 	private String ward;
@@ -65,6 +68,12 @@ class Order {
 	private String deliveryNote;
 
 	private String ownerNote;
+
+	/** Missing until the order is shipped, and for orders shipped before the code was required. */
+	private String shippingCode;
+
+	/** The name of the delivery company, if the owner entered it. */
+	private String carrier;
 
 	private int deliveryFee;
 
@@ -102,6 +111,7 @@ class Order {
 		this.paymentMethod = input.paymentMethod();
 		this.recipientName = input.recipientName();
 		this.phone = input.phone();
+		this.email = input.email();
 		this.province = input.province().displayName();
 		this.ward = input.ward();
 		this.street = input.street();
@@ -116,8 +126,13 @@ class Order {
 		this.events.add(new OrderEvent(Type.PLACED, createdAt));
 	}
 
-	/** Moves the order one step forward, or cancels it. Every other change of status is refused. */
-	void changeStatus(OrderStatus next) {
+	/**
+	 * Moves the order one step forward, or cancels it. Every other change of status is refused.
+	 *
+	 * @param shippingCode required for shipping, and refused for every other change
+	 * @param carrier only for shipping, can be missing
+	 */
+	void changeStatus(OrderStatus next, String shippingCode, String carrier) {
 		boolean allowed = switch (next) {
 			case NEW -> false;
 			case CONFIRMED -> status == OrderStatus.NEW;
@@ -132,6 +147,16 @@ class Order {
 				|| next == OrderStatus.CONFIRMED && paymentMethod == PaymentMethod.BANK_TRANSFER;
 		if (needsPayment && paymentStatus == PaymentStatus.UNPAID) {
 			throw new ApiException(HttpStatus.CONFLICT, "PAYMENT_REQUIRED");
+		}
+		if (next == OrderStatus.SHIPPED) {
+			if (shippingCode == null) {
+				throw ApiException.invalid("shippingCode", "REQUIRED");
+			}
+			this.shippingCode = shippingCode;
+			this.carrier = carrier;
+		}
+		else if (shippingCode != null || carrier != null) {
+			throw ApiException.invalid(shippingCode != null ? "shippingCode" : "carrier", "INVALID");
 		}
 		status = next;
 		events.add(new OrderEvent(Type.valueOf(next.name()), now()));
@@ -155,10 +180,20 @@ class Order {
 		}
 		recipientName = input.recipientName();
 		phone = input.phone();
+		email = input.email();
 		province = input.province().displayName();
 		ward = input.ward();
 		street = input.street();
 		deliveryNote = input.deliveryNote();
+	}
+
+	/** Possible only while the order is on its way. */
+	void correctShipping(String shippingCode, String carrier) {
+		if (status != OrderStatus.SHIPPED) {
+			throw changeNotAllowed();
+		}
+		this.shippingCode = shippingCode;
+		this.carrier = carrier;
 	}
 
 	/** Only the owner sees this note. It can be changed at any time. */
@@ -221,6 +256,10 @@ class Order {
 		return phone;
 	}
 
+	String getEmail() {
+		return email;
+	}
+
 	String getProvince() {
 		return province;
 	}
@@ -239,6 +278,14 @@ class Order {
 
 	String getOwnerNote() {
 		return ownerNote;
+	}
+
+	String getShippingCode() {
+		return shippingCode;
+	}
+
+	String getCarrier() {
+		return carrier;
 	}
 
 	int getDeliveryFee() {

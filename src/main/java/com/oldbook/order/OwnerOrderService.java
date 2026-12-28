@@ -56,15 +56,19 @@ class OwnerOrderService {
 		return OwnerOrder.of(orders.findByCode(code).orElseThrow(ApiException::notFound));
 	}
 
-	/** @param returnToStock only used when a delivery failed. Cancelling earlier always returns the copies. */
+	/**
+	 * @param returnToStock only used when a delivery failed. Cancelling earlier always returns the copies.
+	 * @param shippingCode see Order.changeStatus
+	 */
 	@Transactional
-	OwnerOrder changeStatus(String code, int version, OrderStatus status, Boolean returnToStock) {
+	OwnerOrder changeStatus(String code, int version, OrderStatus status, Boolean returnToStock,
+			String shippingCode, String carrier) {
 		return change(code, version, order -> {
 			boolean deliveryFailed = order.getStatus() == OrderStatus.SHIPPED && status == OrderStatus.CANCELLED;
 			if (deliveryFailed && returnToStock == null) {
 				throw ApiException.invalid("returnToStock", "REQUIRED");
 			}
-			order.changeStatus(status);
+			order.changeStatus(status, shippingCode, carrier);
 			if (status == OrderStatus.CANCELLED && (!deliveryFailed || returnToStock)) {
 				returnToStock(order);
 			}
@@ -79,6 +83,11 @@ class OwnerOrderService {
 	@Transactional
 	OwnerOrder correctDelivery(String code, DeliveryInput input) {
 		return change(code, input.version(), order -> order.correctDelivery(input));
+	}
+
+	@Transactional
+	OwnerOrder correctShipping(String code, ShippingInput input) {
+		return change(code, input.version(), order -> order.correctShipping(input.shippingCode(), input.carrier()));
 	}
 
 	@Transactional

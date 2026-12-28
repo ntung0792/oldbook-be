@@ -1,5 +1,6 @@
 package com.oldbook.order;
 
+import com.oldbook.common.EmailAddress;
 import com.oldbook.common.PhoneNumber;
 import com.oldbook.common.Province;
 import com.oldbook.common.Text;
@@ -12,6 +13,7 @@ record DeliveryInput(
 		@NotNull Integer version,
 		@NotNull @Size(min = 2, max = 100) String recipientName,
 		@NotNull @Pattern(regexp = PhoneNumber.PATTERN) String phone,
+		@Size(max = EmailAddress.MAX_LENGTH) @Pattern(regexp = EmailAddress.PATTERN) String email,
 		@NotNull Province province,
 		@NotNull @Size(max = 100) String ward,
 		@NotNull @Size(min = 5, max = 200) String street,
@@ -21,6 +23,7 @@ record DeliveryInput(
 		recipientName = Text.clean(recipientName);
 		phone = Text.clean(phone);
 		phone = phone == null ? null : PhoneNumber.normalize(phone);
+		email = Text.clean(email);
 		ward = Text.clean(ward);
 		street = Text.clean(street);
 		deliveryNote = Text.clean(deliveryNote);

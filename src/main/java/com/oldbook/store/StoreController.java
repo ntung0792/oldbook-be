@@ -20,9 +20,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api")
 class StoreController {
 
-	/** What every visitor may know. NotNull tells the API description which values are always present. */
+	/**
+	 * What every visitor may know. NotNull tells the API description which values are always present.
+	 *
+	 * @param emailsOn whether the store sends emails about orders, so asking for an address makes sense
+	 */
 	record PublicStore(@NotNull String name, String phone, String email, Integer deliveryFee,
-			@NotNull Boolean checkoutOpen, @NotNull List<PaymentMethod> paymentMethods) {
+			@NotNull Boolean checkoutOpen, @NotNull List<PaymentMethod> paymentMethods,
+			@NotNull Boolean emailsOn) {
 	}
 
 	record OwnerSettings(@NotNull String name, String phone, String email,
@@ -38,16 +43,19 @@ class StoreController {
 	}
 
 	private final StoreService store;
+	private final MailProperties mail;
 
-	StoreController(StoreService store) {
+	StoreController(StoreService store, MailProperties mail) {
 		this.store = store;
+		this.mail = mail;
 	}
 
 	@GetMapping("/store")
 	PublicStore publicStore() {
 		StoreSettings settings = store.settings();
 		return new PublicStore(settings.name(), settings.phone(), settings.email(),
-				settings.deliveryFee(), settings.isCheckoutOpen(), settings.paymentMethods());
+				settings.deliveryFee(), settings.isCheckoutOpen(), settings.paymentMethods(),
+				mail.enabled());
 	}
 
 	@GetMapping("/admin/settings")

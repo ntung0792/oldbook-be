@@ -202,6 +202,61 @@ class OwnerOrdersTest extends OrderTestBase {
 		assertThat(quantity(second)).isEqualTo(4);
 	}
 
+	// Shipping code
+
+	@Test
+	void needsAShippingCodeToShip() throws Exception {
+		String code = placeOrder(book("A", 50000, 5), 1, new State(CASH, "CONFIRMED", "UNPAID"));
+		for (String value : List.of("", ",\"shippingCode\":null", ",\"shippingCode\":\"  \"")) {
+			ship(code, value).andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.fields[0].field").value("shippingCode"))
+					.andExpect(jsonPath("$.fields[0].code").value("REQUIRED"));
+		}
+		ship(code, ",\"shippingCode\":\"<b>\"").andExpect(jsonPath("$.fields[0].code").value("INVALID"));
+		ship(code, ",\"shippingCode\":\"" + "1".repeat(51) + "\"")
+				.andExpect(jsonPath("$.fields[0].code").value("LENGTH"));
+		assertState(code, "CONFIRMED", "UNPAID", 1);
+
+		ship(code, ",\"shippingCode\":\" S1.A-2/3 \",\"carrier\":\" Giao Hàng A \"").andExpect(status().isOk())
+				.andExpect(jsonPath("$.shippingCode").value("S1.A-2/3"))
+				.andExpect(jsonPath("$.carrier").value("Giao Hàng A"));
+		lookup(code, "0900000123").andExpect(jsonPath("$.shippingCode").value("S1.A-2/3"))
+				.andExpect(jsonPath("$.carrier").value("Giao Hàng A"));
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "CONFIRMED, shippingCode", "CANCELLED, shippingCode", "CONFIRMED, carrier" })
+	void refusesAShippingCodeForEveryOtherChange(String to, String field) throws Exception {
+		String code = placeOrder(book("A", 50000, 5), 1, new State(CASH, "NEW", "UNPAID"));
+		send("PUT", "/" + code + "/status", "{\"version\":0,\"status\":\"%s\",\"%s\":\"123\"}".formatted(to, field))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields[0].field").value(field))
+				.andExpect(jsonPath("$.fields[0].code").value("INVALID"));
+		assertState(code, "NEW", "UNPAID", 1);
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "NEW, false", "CONFIRMED, false", "SHIPPED, true", "COMPLETED, false", "CANCELLED, false" })
+	void correctsTheShippingCodeOnlyWhileTheOrderIsOnItsWay(String status, boolean allowed) throws Exception {
+		String code = placeOrder(book("A", 50000, 5), 1, new State(CASH, status, "PAID"));
+		ResultActions answer = send("PUT", "/" + code + "/shipping", "{\"version\":0,\"shippingCode\":\" NEW-1 \"}");
+		if (allowed) {
+			answer.andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1))
+					.andExpect(jsonPath("$.shippingCode").value("NEW-1")).andExpect(jsonPath("$.carrier").isEmpty());
+			send("PUT", "/" + code + "/shipping", "{\"version\":0,\"shippingCode\":\"NEW-2\"}")
+					.andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORDER_CHANGED"));
+			send("PUT", "/" + code + "/shipping", "{\"version\":1,\"shippingCode\":\" \"}")
+					.andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields[0].code").value("REQUIRED"));
+		}
+		else {
+			answer.andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CHANGE_NOT_ALLOWED"));
+		}
+	}
+
+	private ResultActions ship(String code, String fields) throws Exception {
+		return send("PUT", "/" + code + "/status", "{\"version\":0,\"status\":\"SHIPPED\"" + fields + "}");
+	}
+
 	// Delivery details and note
 
 	@ParameterizedTest
@@ -214,6 +269,7 @@ class OwnerOrdersTest extends OrderTestBase {
 					.andExpect(jsonPath("$.version").value(1))
 					.andExpect(jsonPath("$.recipientName").value("Trần Văn Mẫu"))
 					.andExpect(jsonPath("$.phone").value("0900000456"))
+					.andExpect(jsonPath("$.email").value("moi@example.com"))
 					.andExpect(jsonPath("$.province").value("Đà Nẵng"))
 					.andExpect(jsonPath("$.ward").value("Phường Hải Châu"))
 					.andExpect(jsonPath("$.street").value("34 Đường Mẫu"))
@@ -228,7 +284,8 @@ class OwnerOrdersTest extends OrderTestBase {
 
 	@ParameterizedTest
 	@CsvSource({ "recipientName, A, LENGTH", "recipientName, ' ', REQUIRED", "phone, 0212345678, INVALID",
-			"ward, ' ', REQUIRED", "street, 12, LENGTH" })
+			"ward, ' ', REQUIRED", "street, 12, LENGTH",
+			"email, khach@, INVALID" })
 	void refusesInvalidDeliveryDetails(String field, String value, String error) throws Exception {
 		String code = placeOrder(book("A", 50000, 5), 1, new State(CASH, "NEW", "UNPAID"));
 		correct(code, delivery(0).with(field, "\"" + value + "\"")).andExpect(status().isBadRequest())
@@ -392,6 +449,7 @@ class OwnerOrdersTest extends OrderTestBase {
 		return new Input(Map.of()).with("version", "" + version)
 				.with("recipientName", "\"Trần Văn Mẫu\"")
 				.with("phone", "\"0900 000 456\"")
+				.with("email", "\" moi@example.com \"")
 				.with("province", "\"Đà Nẵng\"")
 				.with("ward", "\"Phường Hải Châu\"")
 				.with("street", "\"34 Đường Mẫu\"")
@@ -405,8 +463,9 @@ class OwnerOrdersTest extends OrderTestBase {
 
 	private static MockHttpServletRequestBuilder statusRequest(String code, int version, String status,
 			Boolean returnToStock) {
-		return ownerRequest("PUT", "/" + code + "/status", "{\"version\":%d,\"status\":\"%s\",\"returnToStock\":%s}"
-				.formatted(version, status, returnToStock));
+		return ownerRequest("PUT", "/" + code + "/status", "{\"version\":%d,\"status\":\"%s\",\"returnToStock\":%s%s}"
+				.formatted(version, status, returnToStock,
+						status.equals("SHIPPED") ? ",\"shippingCode\":\"VD 123.456\"" : ""));
 	}
 
 	private ResultActions changePayment(String code, int version, String status) throws Exception {

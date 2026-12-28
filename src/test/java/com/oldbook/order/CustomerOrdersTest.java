@@ -62,7 +62,7 @@ class CustomerOrdersTest extends OrderTestBase {
 	void showsAnAccountOrderWithFullDetails() throws Exception {
 		String code = code(placeAs(customer, forAccount().with("paymentMethod", "\"BANK_TRANSFER\"")
 				.with("deliveryNote", "\"Gọi trước\"")).andExpect(status().isCreated()));
-		jdbc.sql("UPDATE orders SET owner_note = 'secret of the owner'").update();
+		jdbc.sql("UPDATE orders SET owner_note = 'secret of the owner', shipping_code = 'VD1', carrier = 'A'").update();
 
 		String body = open(customer, code).andExpect(status().isOk()).andExpect(content().json("""
 				{"code":"%s","status":"NEW","paymentStatus":"UNPAID","paymentMethod":"BANK_TRANSFER",
@@ -71,6 +71,8 @@ class CustomerOrdersTest extends OrderTestBase {
 				 "phone":"0900000123","province":"Thành phố Hồ Chí Minh","ward":"Phường Bến Thành",
 				 "street":"12 Đường Mẫu","deliveryNote":"Gọi trước"}""".formatted(code)))
 				.andExpect(jsonPath("$.bank.accountHolder").value("NGUYEN THI MAU"))
+				.andExpect(jsonPath("$.shippingCode").value("VD1"))
+				.andExpect(jsonPath("$.carrier").value("A"))
 				.andReturn().getResponse().getContentAsString();
 		assertThat(body).doesNotContain("secret", "ownerNote", "customerId", "version");
 	}
