@@ -30,7 +30,7 @@ public class CatalogueService {
 	/** The most copies in one order. For more, the customer contacts the store. */
 	public static final int MAX_COPIES = 10;
 
-	private static final int PAGE_SIZE = 12;
+	private static final int PAGE_SIZE = 20;
 
 	/** An empty list of categories or conditions means all of them. */
 	record Filter(String text, List<Long> categories, List<BookCondition> conditions, int minPrice, int maxPrice) {

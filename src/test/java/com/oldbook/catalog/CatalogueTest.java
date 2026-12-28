@@ -128,11 +128,11 @@ class CatalogueTest {
 
 	@Test
 	void showsEveryBookOnceWhenPricesAreEqual() throws Exception {
-		for (int i = 1; i <= 14; i++) {
+		for (int i = 1; i <= 22; i++) {
 			book("Sách " + i).save();
 		}
-		list("?sort=PRICE_ASC").andExpect(jsonPath("$.books[0].title").value("Sách 14"))
-				.andExpect(jsonPath("$.books[11].title").value("Sách 3"));
+		list("?sort=PRICE_ASC").andExpect(jsonPath("$.books[0].title").value("Sách 22"))
+				.andExpect(jsonPath("$.books[19].title").value("Sách 3"));
 		expectTitles("sort=PRICE_ASC&page=2", "Sách 2", "Sách 1");
 	}
 
@@ -144,11 +144,11 @@ class CatalogueTest {
 	}
 
 	@Test
-	void showsTwelveBooksPerPage() throws Exception {
-		for (int i = 1; i <= 13; i++) {
+	void showsTwentyBooksPerPage() throws Exception {
+		for (int i = 1; i <= 21; i++) {
 			book("Sách " + i).save();
 		}
-		list("").andExpect(jsonPath("$.books").value(hasSize(12))).andExpect(jsonPath("$.pages").value(2));
+		list("").andExpect(jsonPath("$.books").value(hasSize(20))).andExpect(jsonPath("$.pages").value(2));
 		expectTitles("page=2", "Sách 1");
 		list("?page=3").andExpect(jsonPath("$.books").isEmpty());
 	}
