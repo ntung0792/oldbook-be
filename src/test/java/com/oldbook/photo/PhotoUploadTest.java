@@ -161,7 +161,7 @@ class PhotoUploadTest {
 		String session = send("/api/admin/session", "XSRF-TOKEN=t", "application/json",
 				"{\"username\":\"owner\",\"password\":\"a long password\"}".getBytes(StandardCharsets.UTF_8))
 				.headers().allValues("Set-Cookie").stream()
-				.filter(cookie -> cookie.startsWith("owner-session=")).findFirst().orElseThrow().split(";")[0];
+				.filter(cookie -> cookie.startsWith("owner-access=")).findFirst().orElseThrow().split(";")[0];
 
 		// Anything after the end of a JPEG is ignored.
 		byte[] largest = Arrays.copyOf(sample("jpg"), TEN_MB);

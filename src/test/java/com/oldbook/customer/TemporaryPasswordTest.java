@@ -20,6 +20,9 @@ import com.jayway.jsonpath.JsonPath;
 import com.oldbook.IntegrationTest;
 import com.oldbook.common.ApiException;
 import com.oldbook.owner.OwnerService;
+import com.oldbook.signin.CurrentLogin;
+import com.oldbook.signin.Person;
+import com.oldbook.signin.Role;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -64,7 +67,7 @@ class TemporaryPasswordTest {
 		clear();
 		owners.setOwner("chutiem", "a long password");
 		owner = send(post("/api/admin/session"), null, "{\"username\":\"chutiem\",\"password\":\"a long password\"}")
-				.andExpect(status().isOk()).andReturn().getResponse().getCookie("owner-session");
+				.andExpect(status().isOk()).andReturn().getResponse().getCookie("owner-access");
 		session = register("Mẫu", PHONE);
 		other = register("Người khác", OTHER_PHONE);
 		jdbc.sql("DELETE FROM attempt").update();
@@ -72,7 +75,7 @@ class TemporaryPasswordTest {
 
 	@AfterEach
 	void clear() {
-		for (String table : List.of("attempt", "spring_session", "customer")) {
+		for (String table : List.of("attempt", "customer")) {
 			jdbc.sql("DELETE FROM " + table).update();
 		}
 	}
@@ -94,7 +97,7 @@ class TemporaryPasswordTest {
 	@Test
 	void isForTheOwnerOnly() throws Exception {
 		String create = "/api/admin/customers/" + id(PHONE) + "/temporary-password";
-		for (Cookie cookie : List.of(session, new Cookie("owner-session", session.getValue()))) {
+		for (Cookie cookie : List.of(session, new Cookie("owner-access", session.getValue()))) {
 			send(post("/api/admin/customers/search"), cookie, "{\"phone\":\"" + PHONE + "\"}")
 					.andExpect(status().isUnauthorized());
 			send(post(create), cookie, "").andExpect(status().isUnauthorized());
@@ -174,7 +177,8 @@ class TemporaryPasswordTest {
 					.andExpect(jsonPath("$.code").value("SIGN_IN_REQUIRED"));
 		}
 		// What orders for the account ask for.
-		assertThatThrownBy(() -> customers.require(() -> "customer:" + id(PHONE)))
+		assertThatThrownBy(() -> CurrentLogin.customerId(
+				new CurrentLogin(1, Person.customer(id(PHONE)), Role.PASSWORD_CHANGE)))
 				.isInstanceOf(ApiException.class).hasMessage("SIGN_IN_REQUIRED");
 
 		send(delete("/api/customer/session"), limited, "").andExpect(status().isNoContent());
@@ -231,7 +235,6 @@ class TemporaryPasswordTest {
 		for (String wrong : List.of("AAAA-AAAA-AAAA", PASSWORD)) {
 			signIn(wrong).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("SIGN_IN_FAILED"));
 		}
-		expectSession(limited, false, false);
 		setPassword(limited, NEW_PASSWORD).andExpect(status().isUnauthorized());
 
 		signIn(password(create())).andExpect(status().isOk());
@@ -241,9 +244,18 @@ class TemporaryPasswordTest {
 	@Test
 	void isNotOverwrittenByAPasswordChangeThatWasAlreadyRunning() throws Exception {
 		String password = password(create());
-		assertThatThrownBy(() -> customers.changePassword(id(PHONE), NEW_PASSWORD, "any session"))
+		assertThatThrownBy(() -> customers.changePassword(id(PHONE), NEW_PASSWORD))
 				.isInstanceOf(ApiException.class).hasMessage("SIGN_IN_REQUIRED");
 		signIn(password).andExpect(status().isOk());
+	}
+
+	/** Someone signed in with the old password at the moment the owner created the temporary one. */
+	@Test
+	void refusesASignInThatWasAlreadyRunning() throws Exception {
+		CustomerService.Checked checked = customers.checkSignIn(PHONE, PASSWORD);
+		create();
+		assertThatThrownBy(() -> customers.confirm(checked))
+				.isInstanceOf(ApiException.class).hasMessage("SIGN_IN_FAILED");
 	}
 
 	@Test
@@ -310,7 +322,7 @@ class TemporaryPasswordTest {
 	}
 
 	private static Cookie customerCookie(ResultActions answer) {
-		return answer.andReturn().getResponse().getCookie("customer-session");
+		return answer.andReturn().getResponse().getCookie("customer-access");
 	}
 
 	private void expectSession(Cookie session, boolean signedIn, boolean newPasswordRequired) throws Exception {

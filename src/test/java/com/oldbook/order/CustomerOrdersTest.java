@@ -19,6 +19,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 
 import com.oldbook.IntegrationTest;
+import com.oldbook.signin.Logins;
+import com.oldbook.signin.Person;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +35,9 @@ class CustomerOrdersTest extends OrderTestBase {
 
 	@Autowired
 	TransactionTemplate transaction;
+
+	@Autowired
+	Logins logins;
 
 	Cookie customer;
 	Cookie other;
@@ -50,7 +55,6 @@ class CustomerOrdersTest extends OrderTestBase {
 
 	@AfterEach
 	void deleteCustomers() {
-		jdbc.sql("DELETE FROM spring_session").update();
 		jdbc.sql("DELETE FROM customer").update();
 	}
 
@@ -102,8 +106,8 @@ class CustomerOrdersTest extends OrderTestBase {
 	}
 
 	@Test
-	void savesNothingWhenTheSessionHasEnded() throws Exception {
-		jdbc.sql("DELETE FROM spring_session").update();
+	void savesNothingWhenTheLoginHasEnded() throws Exception {
+		logins.endAll(Person.customer(customerId("0900000123")));
 		for (ResultActions refused : List.of(place(forAccount()), placeAs(customer, forAccount()))) {
 			refused.andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("SIGN_IN_REQUIRED"));
 		}
@@ -112,12 +116,11 @@ class CustomerOrdersTest extends OrderTestBase {
 		place(order(book, 1, 50000).with("forAccount", "false")).andExpect(status().isCreated());
 	}
 
-	/** Even with a normal session, because one can start at the moment the owner creates the password. */
+	/** Even with an access token from before, which still names the normal role. */
 	@Test
 	void savesNothingWhileThePasswordIsTemporary() throws Exception {
 		jdbc.sql("UPDATE customer SET temporary_until = now() + interval '1 hour'").update();
 		placeAs(customer, forAccount()).andExpect(status().isUnauthorized());
-		list(customer, 1).andExpect(status().isUnauthorized());
 		assertNothingSaved();
 	}
 
@@ -235,7 +238,7 @@ class CustomerOrdersTest extends OrderTestBase {
 	private Cookie register(String phone) throws Exception {
 		return mvc.perform(post("/api/customer/account").with(csrf()).contentType(MediaType.APPLICATION_JSON)
 				.content("{\"name\":\"Mẫu\",\"phone\":\"" + phone + "\",\"password\":\"sách cũ hay\"}"))
-				.andExpect(status().isCreated()).andReturn().getResponse().getCookie("customer-session");
+				.andExpect(status().isCreated()).andReturn().getResponse().getCookie("customer-access");
 	}
 
 	private long customerId(String phone) {

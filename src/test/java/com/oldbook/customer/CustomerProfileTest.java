@@ -53,7 +53,7 @@ class CustomerProfileTest {
 
 	@AfterEach
 	void clear() {
-		for (String table : List.of("orders", "attempt", "spring_session", "customer")) {
+		for (String table : List.of("orders", "attempt", "customer")) {
 			jdbc.sql("DELETE FROM " + table).update();
 		}
 	}
@@ -114,9 +114,10 @@ class CustomerProfileTest {
 	@Test
 	void changesThePasswordAndSignsOutOtherSessionsOfThisCustomerOnly() throws Exception {
 		Cookie elsewhere = cookie(signIn(PHONE, PASSWORD));
-		changePassword(PASSWORD, "another password").andExpect(status().isNoContent());
+		Cookie here = cookie(changePassword(PASSWORD, "another password").andExpect(status().isNoContent()));
 
-		expectAccount(session, "{\"phone\":\"0900000123\"}");
+		expectAccount(here, "{\"phone\":\"0900000123\"}");
+		expectSignedOut(session);
 		expectSignedOut(elsewhere);
 		expectOtherCustomerUnchanged();
 		signIn(PHONE, PASSWORD).andExpect(status().isUnauthorized());
@@ -214,7 +215,7 @@ class CustomerProfileTest {
 	}
 
 	private static Cookie cookie(ResultActions answer) {
-		return answer.andReturn().getResponse().getCookie("customer-session");
+		return answer.andReturn().getResponse().getCookie("customer-access");
 	}
 
 	private void expectAccount(Cookie session, String json) throws Exception {

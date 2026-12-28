@@ -1,6 +1,5 @@
 package com.oldbook.customer;
 
-import java.security.Principal;
 import java.time.Instant;
 import java.util.Optional;
 
@@ -8,10 +7,13 @@ import com.oldbook.common.ApiException;
 import com.oldbook.common.AttemptLimiter;
 import com.oldbook.common.AttemptLimiter.Kind;
 import com.oldbook.common.Passwords;
-import com.oldbook.common.Sessions;
 import com.oldbook.common.VisitorId;
 import com.oldbook.customer.OwnerCustomerController.FoundCustomer;
 import com.oldbook.customer.OwnerCustomerController.NewTemporaryPassword;
+import com.oldbook.signin.CurrentLogin;
+import com.oldbook.signin.Logins;
+import com.oldbook.signin.Person;
+import com.oldbook.signin.Role;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -22,13 +24,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CustomerService {
 
-	private static final String SESSION_PREFIX = "customer:";
-
 	private record Credentials(long id, String passwordHash, boolean temporary, boolean expired) {
 	}
 
-	/** @param newPasswordRequired the password is a temporary one, so the account stays closed until it is replaced */
-	record SignedIn(long id, boolean newPasswordRequired) {
+	/** @param passwordHash what the entered password was compared with */
+	record Checked(long id, String passwordHash) {
 	}
 
 	/** The address is complete, or all three parts are missing. */
@@ -37,22 +37,17 @@ public class CustomerService {
 
 	private final JdbcClient jdbc;
 	private final Passwords passwords;
-	private final Sessions sessions;
+	private final Logins logins;
 	private final AttemptLimiter limiter;
 	private final VisitorId visitorId;
 
-	CustomerService(JdbcClient jdbc, Passwords passwords, Sessions sessions, AttemptLimiter limiter,
+	CustomerService(JdbcClient jdbc, Passwords passwords, Logins logins, AttemptLimiter limiter,
 			VisitorId visitorId) {
 		this.jdbc = jdbc;
 		this.passwords = passwords;
-		this.sessions = sessions;
+		this.logins = logins;
 		this.limiter = limiter;
 		this.visitorId = visitorId;
-	}
-
-	/** The name that the sessions of a customer belong to. */
-	static String sessionName(long id) {
-		return SESSION_PREFIX + id;
 	}
 
 	/** Failed sign-ins for a phone number are counted under this value, whether or not it has an account. */
@@ -60,34 +55,25 @@ public class CustomerService {
 		return visitorId.hash("customer-phone", phone);
 	}
 
-	/** Keeps the account until the current transaction ends. Deleting it at the same moment waits, or came first. */
+	/**
+	 * Keeps the account until the current transaction ends. Deleting it at the same moment waits, or came first.
+	 * Refuses while the password is a temporary one.
+	 */
 	public void hold(long id) {
-		jdbc.sql("SELECT id FROM customer WHERE id = :id FOR KEY SHARE").param("id", id)
-				.query(Long.class).optional().orElseThrow(CustomerService::signInRequired);
+		jdbc.sql("SELECT id FROM customer WHERE id = :id AND temporary_until IS NULL FOR KEY SHARE")
+				.param("id", id).query(Long.class).optional().orElseThrow(CurrentLogin::signInRequired);
 	}
 
-	/** The customer of a session. Empty for guests, and when the account or the temporary password has ended. */
-	Optional<SignedIn> signedIn(Principal session) {
-		if (session == null || !session.getName().startsWith(SESSION_PREFIX)) {
-			return Optional.empty();
-		}
+	/** What the customer may do now. Empty when the account or the temporary password has ended. */
+	Optional<Role> currentRole(Person customer) {
 		return jdbc.sql("""
-				SELECT id, temporary_until IS NOT NULL AS new_password_required FROM customer
+				SELECT CASE WHEN temporary_until IS NULL THEN 'CUSTOMER' ELSE 'PASSWORD_CHANGE' END FROM customer
 				WHERE id = :id AND (temporary_until IS NULL OR temporary_until > now())
 				""")
-				.param("id", Long.valueOf(session.getName().substring(SESSION_PREFIX.length())))
-				.query(SignedIn.class)
-				.optional();
-	}
-
-	/** The customer of a session, for everything that a guest cannot do. Refuses a temporary password too. */
-	public long require(Principal session) {
-		return signedIn(session).filter(customer -> !customer.newPasswordRequired())
-				.orElseThrow(CustomerService::signInRequired).id();
-	}
-
-	private static ApiException signInRequired() {
-		return new ApiException(HttpStatus.UNAUTHORIZED, "SIGN_IN_REQUIRED");
+				.param("id", customer.customerId())
+				.query(String.class)
+				.optional()
+				.map(Role::valueOf);
 	}
 
 	/** Creates an account and returns its id. The database makes sure that a phone number has only one. */
@@ -105,7 +91,7 @@ public class CustomerService {
 	}
 
 	/** Fails in the same way, and takes the same time, whichever detail is wrong. */
-	SignedIn checkSignIn(String phone, String password) {
+	Checked checkSignIn(String phone, String password) {
 		Credentials found = jdbc.sql("""
 				SELECT id, password_hash, temporary_until IS NOT NULL AS temporary,
 				       coalesce(temporary_until <= now(), false) AS expired
@@ -123,7 +109,18 @@ public class CustomerService {
 			// Only someone who knows the temporary password gets here.
 			throw new ApiException(HttpStatus.UNAUTHORIZED, "TEMPORARY_PASSWORD_EXPIRED");
 		}
-		return new SignedIn(found.id(), found.temporary());
+		return new Checked(found.id(), found.passwordHash());
+	}
+
+	/** Refuses when the password was replaced since it was checked. A replacement at this moment waits. */
+	Role confirm(Checked checked) {
+		jdbc.sql("SELECT id FROM customer WHERE id = :id AND password_hash = :hash FOR SHARE")
+				.param("id", checked.id())
+				.param("hash", checked.passwordHash())
+				.query(Long.class)
+				.optional()
+				.orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "SIGN_IN_FAILED"));
+		return currentRole(Person.customer(checked.id())).orElseThrow(CurrentLogin::signInRequired);
 	}
 
 	Customer get(long id) {
@@ -131,7 +128,7 @@ public class CustomerService {
 				.param("id", id)
 				.query(Customer.class)
 				.optional()
-				.orElseThrow(CustomerService::signInRequired);
+				.orElseThrow(CurrentLogin::signInRequired);
 	}
 
 	void changeDetails(long id, String name, String province, String ward, String street) {
@@ -162,15 +159,15 @@ public class CustomerService {
 
 	void checkCurrentPassword(long id, String password) {
 		String hash = jdbc.sql("SELECT password_hash FROM customer WHERE id = :id").param("id", id)
-				.query(String.class).optional().orElseThrow(CustomerService::signInRequired);
+				.query(String.class).optional().orElseThrow(CurrentLogin::signInRequired);
 		if (!passwords.matches(password, hash)) {
 			throw ApiException.invalid("currentPassword", "INCORRECT");
 		}
 	}
 
-	/** Changes the password and signs out every other session of this customer. */
+	/** Changes the password and signs the customer out everywhere. */
 	@Transactional
-	void changePassword(long id, String newPassword, String currentSessionId) {
+	void changePassword(long id, String newPassword) {
 		PasswordRules.check("newPassword", newPassword, get(id).phone());
 		// The owner may have created a temporary password since the current one was checked. That one wins.
 		int changed = jdbc.sql("UPDATE customer SET password_hash = :hash WHERE id = :id AND temporary_until IS NULL")
@@ -178,9 +175,9 @@ public class CustomerService {
 				.param("id", id)
 				.update();
 		if (changed == 0) {
-			throw signInRequired();
+			throw CurrentLogin.signInRequired();
 		}
-		sessions.endOthers(sessionName(id), currentSessionId);
+		logins.endAll(Person.customer(id));
 	}
 
 	/** Finds an account by its complete phone number. */
@@ -207,16 +204,14 @@ public class CustomerService {
 				.query(Changed.class)
 				.optional()
 				.orElseThrow(ApiException::notFound);
-		sessions.endAll(sessionName(id));
+		logins.endAll(Person.customer(id));
 		limiter.clear(Kind.CUSTOMER_PHONE, attemptsFor(customer.phone()));
 		return new NewTemporaryPassword(password, customer.temporaryUntil());
 	}
 
-	/** Opens the account again with a password that only the customer knows. Signs out all sessions. Returns the id. */
+	/** Opens the account again with a password that only the customer knows. Signs the customer out everywhere. */
 	@Transactional
-	long replaceTemporaryPassword(Principal session, String newPassword) {
-		long id = signedIn(session).filter(SignedIn::newPasswordRequired)
-				.orElseThrow(CustomerService::signInRequired).id();
+	void replaceTemporaryPassword(long id, String newPassword) {
 		// Locked, so a newer temporary password from the owner either comes first or waits.
 		String temporaryHash = jdbc.sql("""
 				SELECT password_hash FROM customer WHERE id = :id AND temporary_until > now() FOR UPDATE
@@ -224,7 +219,7 @@ public class CustomerService {
 				.param("id", id)
 				.query(String.class)
 				.optional()
-				.orElseThrow(CustomerService::signInRequired);
+				.orElseThrow(CurrentLogin::signInRequired);
 		PasswordRules.check("newPassword", newPassword, get(id).phone());
 		if (passwords.matches(TemporaryPassword.normalize(newPassword), temporaryHash)) {
 			// The owner has seen the temporary password.
@@ -234,14 +229,15 @@ public class CustomerService {
 				.param("hash", passwords.hash(newPassword))
 				.param("id", id)
 				.update();
-		sessions.endAll(sessionName(id));
-		return id;
+		logins.endAll(Person.customer(id));
 	}
 
 	/** Deletes the account and signs the customer out everywhere. The database turns the orders into guest orders. */
 	@Transactional
 	void delete(long id) {
+		// Locked first, in the same sequence as everywhere else.
+		jdbc.sql("SELECT id FROM customer WHERE id = :id FOR UPDATE").param("id", id).query(Long.class).optional();
+		logins.endAll(Person.customer(id));
 		jdbc.sql("DELETE FROM customer WHERE id = :id").param("id", id).update();
-		sessions.endAll(sessionName(id));
 	}
 }

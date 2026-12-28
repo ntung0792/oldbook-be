@@ -25,6 +25,6 @@ class ResetDemoCommand implements Command {
 	@Override
 	public void run(ApplicationArguments arguments) throws IOException {
 		demo.reset(OwnerAccount.read(environment));
-		System.out.println("The demo has its sample data again. All orders, changes and sessions are gone.");
+		System.out.println("The demo has its sample data again. All orders and changes are gone, and everybody is signed out.");
 	}
 }

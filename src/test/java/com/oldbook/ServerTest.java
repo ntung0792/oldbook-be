@@ -1,6 +1,9 @@
 package com.oldbook;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -24,7 +27,9 @@ class ServerTest {
 
 	@Test
 	void describesItsApi() throws Exception {
-		mvc.perform(get("/api/openapi")).andExpect(status().isOk()).andExpect(jsonPath("$.openapi").exists());
+		mvc.perform(get("/api/openapi")).andExpect(status().isOk()).andExpect(jsonPath("$.openapi").exists())
+				// Who is signed in comes from the cookies, never from a parameter.
+				.andExpect(content().string(not(containsString("CurrentLogin"))));
 	}
 
 	@Test

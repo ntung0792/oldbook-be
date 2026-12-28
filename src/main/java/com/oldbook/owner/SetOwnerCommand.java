@@ -23,6 +23,6 @@ class SetOwnerCommand implements Command {
 	public void run(ApplicationArguments arguments) {
 		OwnerAccount account = OwnerAccount.read(environment);
 		owners.setOwner(account.username(), account.password());
-		System.out.println("The owner account is ready. All sessions of the owner were signed out.");
+		System.out.println("The owner account is ready. The owner was signed out everywhere.");
 	}
 }

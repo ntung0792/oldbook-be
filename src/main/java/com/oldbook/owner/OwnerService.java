@@ -2,7 +2,9 @@ package com.oldbook.owner;
 
 import com.oldbook.common.ApiException;
 import com.oldbook.common.Passwords;
-import com.oldbook.common.Sessions;
+import com.oldbook.signin.Logins;
+import com.oldbook.signin.Person;
+import com.oldbook.signin.Role;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -12,19 +14,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class OwnerService {
 
-	/** The owner's sessions belong to this name, because the username can change. */
-	static final String SESSION_NAME = "owner";
-
 	private record Owner(String username, String passwordHash) {
 	}
 
 	private final JdbcClient jdbc;
-	private final Sessions sessions;
+	private final Logins logins;
 	private final Passwords passwords;
 
-	OwnerService(JdbcClient jdbc, Sessions sessions, Passwords passwords) {
+	OwnerService(JdbcClient jdbc, Logins logins, Passwords passwords) {
 		this.jdbc = jdbc;
-		this.sessions = sessions;
+		this.logins = logins;
 		this.passwords = passwords;
 	}
 
@@ -32,29 +31,39 @@ public class OwnerService {
 		return find().username();
 	}
 
-	/** Fails in the same way, and takes the same time, whichever detail is wrong. */
-	void checkSignIn(String username, String password) {
+	/** Fails in the same way, and takes the same time, whichever detail is wrong. Returns the hash it compared. */
+	String checkSignIn(String username, String password) {
 		Owner owner = find();
 		boolean passwordMatches = passwords.matches(password, owner.passwordHash());
 		if (!passwordMatches || !owner.username().equals(username)) {
 			throw new ApiException(HttpStatus.UNAUTHORIZED, "SIGN_IN_FAILED");
 		}
+		return owner.passwordHash();
 	}
 
-	void checkCurrentPassword(String password) {
-		if (!passwords.matches(password, find().passwordHash())) {
+	/** Refuses when the password was replaced since it was checked. A replacement at this moment waits. */
+	Role confirm(String checkedHash) {
+		return jdbc.sql("SELECT 1 FROM owner WHERE password_hash = :hash FOR SHARE").param("hash", checkedHash)
+				.query(Integer.class).optional().map(found -> Role.OWNER)
+				.orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "SIGN_IN_FAILED"));
+	}
+
+	String checkCurrentPassword(String password) {
+		String hash = find().passwordHash();
+		if (!passwords.matches(password, hash)) {
 			throw ApiException.invalid("currentPassword", "INCORRECT");
 		}
+		return hash;
 	}
 
-	/** Changes the password and signs out every other session of the owner. */
+	/** Changes the password and signs the owner out everywhere. */
 	@Transactional
-	void changePassword(String newPassword, String currentSessionId) {
+	void changePassword(String newPassword) {
 		jdbc.sql("UPDATE owner SET password_hash = :hash").param("hash", hash(newPassword)).update();
-		sessions.endOthers(SESSION_NAME, currentSessionId);
+		logins.endAll(Person.OWNER);
 	}
 
-	/** Creates the owner, or replaces the username and password. Signs out every session of the owner. */
+	/** Creates the owner, or replaces the username and password. Signs the owner out everywhere. */
 	@Transactional
 	public void setOwner(String username, String password) {
 		jdbc.sql("""
@@ -64,7 +73,7 @@ public class OwnerService {
 				.param("username", username)
 				.param("hash", hash(password))
 				.update();
-		sessions.endAll(SESSION_NAME);
+		logins.endAll(Person.OWNER);
 	}
 
 	/** Before the owner account exists, there is no password that matches. */

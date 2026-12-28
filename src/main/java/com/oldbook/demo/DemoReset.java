@@ -62,7 +62,6 @@ class DemoReset {
 					deleteEverythingExcept(photoIds.stream().flatMap(List::stream).toList());
 					addSampleData(books, photoIds);
 					owners.setOwner(account.username(), account.password());
-					jdbc.sql("DELETE FROM spring_session").update();
 				});
 				return;
 			}
@@ -101,7 +100,7 @@ class DemoReset {
 		// Requests that are being handled finish first, and new ones wait until the sample data is back. Placing an
 		// order uses the tables in the same sequence, so those two never block each other.
 		jdbc.sql("""
-				LOCK TABLE customer, orders, order_item, order_event, attempt, store_setting, book, category, book_photo
+				LOCK TABLE login, refresh_token, customer, orders, order_item, order_event, attempt, store_setting, book, category, book_photo
 				IN ACCESS EXCLUSIVE MODE
 				""").update();
 		// All other photos become old enough for the clean-up, which also deletes their files.

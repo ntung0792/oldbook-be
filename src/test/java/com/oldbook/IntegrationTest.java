@@ -15,8 +15,10 @@ import org.springframework.context.annotation.Import;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
 		properties = { "STORE_MODE=demo", "VISITOR_KEY=test-key-test-key-test-key-test-key",
-				"PHOTO_DIR=target/test-photos" })
+				"TOKEN_KEY=" + IntegrationTest.TOKEN_KEY, "PHOTO_DIR=target/test-photos" })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 public @interface IntegrationTest {
+
+	String TOKEN_KEY = "test-token-key-test-token-key-test";
 }
