@@ -13,6 +13,7 @@ x-server: &server
     STORE_MODE: ${STORE_MODE:?Set STORE_MODE in .env}
     VISITOR_KEY: ${VISITOR_KEY:?Set VISITOR_KEY in .env}
     TOKEN_KEY: ${TOKEN_KEY:?Set TOKEN_KEY in .env}
+    GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     PHOTO_DIR: /photos
     DB_URL: jdbc:postgresql://db:5432/oldbook
     DB_USERNAME: oldbook

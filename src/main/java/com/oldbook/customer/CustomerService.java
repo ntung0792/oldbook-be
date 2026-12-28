@@ -32,8 +32,18 @@ public class CustomerService {
 	record Checked(long id, String passwordHash) {
 	}
 
-	/** The address is complete, or all three parts are missing. */
-	record Customer(String name, String phone, String province, String ward, String street) {
+	/**
+	 * The address is complete, or all three parts are missing.
+	 *
+	 * @param phone missing when the account was created with Google. Then it has no password either.
+	 * @param googleEmail can be missing although a Google account is linked
+	 */
+	record Customer(String name, String phone, String province, String ward, String street, boolean googleLinked,
+			String googleEmail) {
+
+		boolean hasPassword() {
+			return phone != null;
+		}
 	}
 
 	private final JdbcClient jdbc;
@@ -130,7 +140,11 @@ public class CustomerService {
 	}
 
 	Customer get(long id) {
-		return jdbc.sql("SELECT name, phone, province, ward, street FROM customer WHERE id = :id")
+		return jdbc.sql("""
+				SELECT name, phone, province, ward, street, subject IS NOT NULL AS google_linked, email AS google_email
+				FROM customer LEFT JOIN external_identity ON customer_id = customer.id AND provider = 'GOOGLE'
+				WHERE customer.id = :id
+				""")
 				.param("id", id)
 				.query(Customer.class)
 				.optional()
@@ -163,12 +177,15 @@ public class CustomerService {
 		return ApiException.invalid("phone", "PHONE_TAKEN");
 	}
 
-	void checkCurrentPassword(long id, String password) {
-		String hash = jdbc.sql("SELECT password_hash FROM customer WHERE id = :id").param("id", id)
+	/** Also refuses when the account has no password. Returns the hash it compared. */
+	String checkCurrentPassword(long id, String password) {
+		// Empty for an account without a password.
+		String hash = jdbc.sql("SELECT coalesce(password_hash, '') FROM customer WHERE id = :id").param("id", id)
 				.query(String.class).optional().orElseThrow(CurrentLogin::signInRequired);
-		if (!passwords.matches(password, hash)) {
+		if (!passwords.matches(password, hash.isEmpty() ? null : hash)) {
 			throw ApiException.invalid("currentPassword", "INCORRECT");
 		}
+		return hash;
 	}
 
 	/** Changes the password and signs the customer out everywhere. */
@@ -189,13 +206,22 @@ public class CustomerService {
 		logins.endAll(Person.customer(id));
 	}
 
-	/** Finds an account by its complete phone number. */
-	FoundCustomer find(String phone) {
+	/**
+	 * Finds an account by its complete phone number, or by the email address of its Google account. If an address moved
+	 * to another person, the newest account counts.
+	 *
+	 * @param phone empty to search by email
+	 */
+	FoundCustomer find(String phone, String email) {
 		return jdbc.sql("""
-				SELECT id, name, phone, created_at AS registered_at, disabled_at IS NOT NULL AS disabled
-				FROM customer WHERE phone = :phone
+				SELECT id, name, phone, email AS google_email, customer.created_at AS registered_at,
+				       disabled_at IS NOT NULL AS disabled
+				FROM customer LEFT JOIN external_identity ON customer_id = customer.id AND provider = 'GOOGLE'
+				WHERE CASE WHEN CAST(:phone AS text) IS NULL THEN lower(email) = lower(:email) ELSE phone = :phone END
+				ORDER BY external_identity.created_at DESC LIMIT 1
 				""")
 				.param("phone", phone)
+				.param("email", email)
 				.query(FoundCustomer.class)
 				.optional()
 				.orElseThrow(ApiException::notFound);
@@ -216,7 +242,10 @@ public class CustomerService {
 		}
 	}
 
-	/** Replaces the password by a random one for 24 hours, and signs the customer out everywhere. */
+	/**
+	 * Replaces the password by a random one for 24 hours, and signs the customer out everywhere. An account without a
+	 * phone number has no password, and nobody could call the customer back.
+	 */
 	@Transactional
 	NewTemporaryPassword createTemporaryPassword(long id) {
 		record Changed(String phone, Instant temporaryUntil) {
@@ -224,7 +253,7 @@ public class CustomerService {
 		String password = TemporaryPassword.create();
 		Changed customer = jdbc.sql("""
 				UPDATE customer SET password_hash = :hash, temporary_until = now() + interval '24 hours'
-				WHERE id = :id RETURNING phone, temporary_until
+				WHERE id = :id AND phone IS NOT NULL RETURNING phone, temporary_until
 				""")
 				.param("hash", passwords.hash(TemporaryPassword.normalize(password)))
 				.param("id", id)

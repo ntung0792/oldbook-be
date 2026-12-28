@@ -35,6 +35,11 @@ visitor:
 token:
   key: ${TOKEN_KEY:}
 
+# Empty turns Google sign-in off.
+google:
+  client-id: ${GOOGLE_CLIENT_ID:}
+  keys-url: https://www.googleapis.com/oauth2/v3/certs
+
 photos:
   directory: ${PHOTO_DIR:}
 

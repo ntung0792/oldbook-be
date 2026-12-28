@@ -8,6 +8,7 @@ import com.oldbook.common.Province;
 import com.oldbook.common.Text;
 import com.oldbook.common.VisitorId;
 import com.oldbook.customer.CustomerService.Customer;
+import com.oldbook.customer.GoogleProof.GoogleUser;
 import com.oldbook.signin.CurrentLogin;
 import com.oldbook.signin.Person;
 import com.oldbook.signin.Role;
@@ -34,13 +35,21 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/customer")
 class AccountController {
 
-	/** @param address missing when the customer has not saved one */
-	record Account(@NotNull String name, @NotNull String phone, Address address) {
+	/**
+	 * @param phone missing when the account was created with Google. Then it has no password either.
+	 * @param address missing when the customer has not saved one
+	 * @param google missing when no Google account is linked
+	 */
+	record Account(@NotNull String name, String phone, Address address, GoogleLink google) {
 
 		static Account of(Customer customer) {
 			return new Account(customer.name(), customer.phone(), customer.province() == null ? null
-					: new Address(customer.province(), customer.ward(), customer.street()));
+					: new Address(customer.province(), customer.ward(), customer.street()),
+					customer.googleLinked() ? new GoogleLink(customer.googleEmail()) : null);
 		}
+	}
+
+	record GoogleLink(String email) {
 	}
 
 	record Address(@NotNull String province, @NotNull String ward, @NotNull String street) {
@@ -77,19 +86,25 @@ class AccountController {
 	record CustomerPasswordChange(@Size(max = 200) String currentPassword, @NotBlank String newPassword) {
 	}
 
-	record AccountDeletion(@NotBlank @Size(max = 200) String currentPassword) {
+	/** @param credential the ID token from Google's button, for an account without a password */
+	record AccountDeletion(@Size(max = 200) String currentPassword, @Size(max = 5000) String credential) {
 	}
 
 	private final CustomerService customers;
 	private final AttemptLimiter limiter;
 	private final VisitorId visitorId;
 	private final SignIns signIns;
+	private final GoogleProof googleProof;
+	private final GoogleAccounts googleAccounts;
 
-	AccountController(CustomerService customers, AttemptLimiter limiter, VisitorId visitorId, SignIns signIns) {
+	AccountController(CustomerService customers, AttemptLimiter limiter, VisitorId visitorId, SignIns signIns,
+			GoogleProof googleProof, GoogleAccounts googleAccounts) {
 		this.customers = customers;
 		this.limiter = limiter;
 		this.visitorId = visitorId;
 		this.signIns = signIns;
+		this.googleProof = googleProof;
+		this.googleAccounts = googleAccounts;
 	}
 
 	@GetMapping("/account")
@@ -133,9 +148,7 @@ class AccountController {
 			customers.replaceTemporaryPassword(id, input.newPassword());
 		}
 		else {
-			if (input.currentPassword() == null || input.currentPassword().isBlank()) {
-				throw ApiException.invalid("currentPassword", "REQUIRED");
-			}
+			require("currentPassword", input.currentPassword());
 			limitFailures(request, () -> customers.checkCurrentPassword(id, input.currentPassword()));
 			customers.changePassword(id, input.newPassword());
 		}
@@ -151,9 +164,26 @@ class AccountController {
 	void delete(@Valid @RequestBody AccountDeletion input, @AuthenticationPrincipal CurrentLogin login,
 			HttpServletRequest request, HttpServletResponse response) {
 		long id = CurrentLogin.customerId(login);
-		limitFailures(request, () -> customers.checkCurrentPassword(id, input.currentPassword()));
+		if (customers.get(id).hasPassword()) {
+			require("currentPassword", input.currentPassword());
+			limitFailures(request, () -> customers.checkCurrentPassword(id, input.currentPassword()));
+		}
+		else {
+			require("credential", input.credential());
+			GoogleUser user = googleProof.check(input.credential(), request);
+			if (googleAccounts.find(user).filter(found -> found == id).isEmpty()) {
+				throw ApiException.invalid("credential", "OTHER_ACCOUNT");
+			}
+			googleProof.finish(response);
+		}
 		customers.delete(id);
 		signIns.end(false, null, request, response);
+	}
+
+	private static void require(String field, String value) {
+		if (value == null || value.isBlank()) {
+			throw ApiException.invalid(field, "REQUIRED");
+		}
 	}
 
 	/** Shares its count with sign-in, so a stolen token gives no extra attempts to guess the password. */

@@ -2,6 +2,7 @@ package com.oldbook.customer;
 
 import java.time.Instant;
 
+import com.oldbook.common.ApiException;
 import com.oldbook.common.PhoneNumber;
 import com.oldbook.common.Text;
 import jakarta.validation.Valid;
@@ -21,16 +22,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/admin/customers")
 class OwnerCustomerController {
 
-	record CustomerSearch(@NotNull @Size(max = 100) String phone) {
+	/** One of the two. The phone number counts when both are given. */
+	record CustomerSearch(@Size(max = 100) String phone, @Size(max = 320) String email) {
 
 		CustomerSearch {
 			phone = Text.clean(phone);
 			phone = phone == null ? null : PhoneNumber.normalize(phone);
+			email = Text.clean(email);
 		}
 	}
 
-	record FoundCustomer(@NotNull Long id, @NotNull String name, @NotNull String phone, @NotNull Instant registeredAt,
-			@NotNull Boolean disabled) {
+	/** @param phone missing when the account was created with Google. Then it has no password either. */
+	record FoundCustomer(@NotNull Long id, @NotNull String name, String phone, String googleEmail,
+			@NotNull Instant registeredAt, @NotNull Boolean disabled) {
 	}
 
 	record AccountStatus(@NotNull Boolean disabled) {
@@ -46,10 +50,13 @@ class OwnerCustomerController {
 		this.customers = customers;
 	}
 
-	/** Uses POST, because a phone number must not be in the address. */
+	/** Uses POST, because personal details must not be in the address. */
 	@PostMapping("/search")
 	FoundCustomer search(@Valid @RequestBody CustomerSearch input) {
-		return customers.find(input.phone());
+		if (input.phone() == null && input.email() == null) {
+			throw ApiException.invalid("phone", "REQUIRED");
+		}
+		return customers.find(input.phone(), input.email());
 	}
 
 	@PutMapping("/{id}/status")

@@ -40,6 +40,8 @@ class SecurityConfig {
 						.requestMatchers(OWNER_ADDRESSES).hasRole("OWNER")
 						.requestMatchers(HttpMethod.POST, "/api/customer/account").permitAll()
 						.requestMatchers("/api/customer/session", "/api/customer/session/refresh").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/customer/google").permitAll()
+						.requestMatchers(HttpMethod.POST, "/api/customer/google/session").permitAll()
 						.requestMatchers(HttpMethod.PUT, "/api/customer/password").hasAnyRole("CUSTOMER", "PASSWORD_CHANGE")
 						.requestMatchers("/api/customer/**").hasRole("CUSTOMER")
 						.anyRequest().permitAll())
