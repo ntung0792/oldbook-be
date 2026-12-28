@@ -38,12 +38,12 @@ class OwnerOrderService {
 
 	/** Newest first. The text can be part of an order code or phone number. A missing filter finds everything. */
 	@Transactional(readOnly = true)
-	Page<Order> search(String text, OrderStatus status, PaymentStatus payment, int page) {
+	Page<Order> search(String text, OrderStatus status, PaymentStatus payment, Long customerId, int page) {
 		String cleaned = text == null ? "" : text;
 		Collection<OrderStatus> statuses = status == null ? EnumSet.allOf(OrderStatus.class) : List.of(status);
 		Collection<PaymentStatus> payments = payment == null ? EnumSet.allOf(PaymentStatus.class) : List.of(payment);
 		return orders.search(cleaned.toUpperCase(Locale.ROOT), PhoneNumber.normalize(cleaned), statuses, payments,
-				PageRequest.of(page - 1, PAGE_SIZE, Sort.by(Sort.Direction.DESC, "id")));
+				customerId, PageRequest.of(page - 1, PAGE_SIZE, Sort.by(Sort.Direction.DESC, "id")));
 	}
 
 	@Transactional(readOnly = true)

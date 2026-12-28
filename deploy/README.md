@@ -165,8 +165,7 @@ This replaces the username and the password, and signs out the owner everywhere.
 The store sends no email or text messages, so customers call. Nobody can look up a password, not even the owner.
 
 1. Ask for the phone number of the account and end the call.
-2. In the owner area, open the settings and then the page for customers who forgot their password. Search for the
-   complete phone number.
+2. In the owner area, open "Khách hàng", search for the phone number and open the customer.
 3. **Call that number back yourself.** Continue only with the person who answers there. This call is the only proof that
    the account belongs to them. Never send the password in a message or give it to someone who called you.
 4. Create the temporary password and read it out. It is shown only once. The customer may type small letters and leave
