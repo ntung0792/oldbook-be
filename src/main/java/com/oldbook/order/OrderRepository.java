@@ -41,15 +41,20 @@ interface OrderRepository extends JpaRepository<Order, Long> {
 	@Query("select o from Order o where o.code = :code")
 	Optional<Order> findAndLock(String code);
 
-	/** Orders whose code or phone number contains the text. */
+	/**
+	 * Orders whose code or phone number contains the text.
+	 *
+	 * @param customerId missing to search the orders of everyone
+	 */
 	@Query("""
 			select o from Order o
 			where (locate(:code, o.code) > 0 or locate(:phone, o.phone) > 0)
 			  and o.status in :statuses
 			  and o.paymentStatus in :payments
+			  and (:customerId is null or o.customerId = :customerId)
 			""")
 	Page<Order> search(String code, String phone, Collection<OrderStatus> statuses,
-			Collection<PaymentStatus> payments, Pageable page);
+			Collection<PaymentStatus> payments, Long customerId, Pageable page);
 
 	int countByStatus(OrderStatus status);
 }

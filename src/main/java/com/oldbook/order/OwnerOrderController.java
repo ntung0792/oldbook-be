@@ -25,8 +25,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/admin/orders")
 class OwnerOrderController {
 
-	/** @param q part of an order code or phone number */
-	record OrderSearch(@Size(max = 100) String q, OrderStatus status, PaymentStatus paymentStatus,
+	/**
+	 * @param q part of an order code or phone number
+	 * @param customerId only orders placed with this account
+	 */
+	record OrderSearch(@Size(max = 100) String q, OrderStatus status, PaymentStatus paymentStatus, Long customerId,
 			@NotNull @Min(1) @Max(100_000) Integer page) {
 
 		OrderSearch {
@@ -80,7 +83,8 @@ class OwnerOrderController {
 	/** Uses POST, so a phone number never appears in an address. */
 	@PostMapping("/search")
 	OwnerOrderList search(@Valid @RequestBody OrderSearch input) {
-		Page<Order> found = orders.search(input.q(), input.status(), input.paymentStatus(), input.page());
+		Page<Order> found = orders.search(input.q(), input.status(), input.paymentStatus(), input.customerId(),
+				input.page());
 		return new OwnerOrderList(found.map(OwnerOrderController::row).toList(), found.getTotalElements(),
 				found.getTotalPages());
 	}

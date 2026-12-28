@@ -1,13 +1,21 @@
 package com.oldbook.customer;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import com.oldbook.common.ApiException;
 import com.oldbook.common.AttemptLimiter;
 import com.oldbook.common.AttemptLimiter.Kind;
 import com.oldbook.common.Passwords;
+import com.oldbook.common.PhoneNumber;
+import com.oldbook.common.Text;
 import com.oldbook.common.VisitorId;
+import com.oldbook.customer.AccountController.Address;
+import com.oldbook.customer.OwnerCustomerController.CustomerDetails;
+import com.oldbook.customer.OwnerCustomerController.CustomerList;
+import com.oldbook.customer.OwnerCustomerController.CustomerRow;
 import com.oldbook.customer.OwnerCustomerController.FoundCustomer;
 import com.oldbook.customer.OwnerCustomerController.NewTemporaryPassword;
 import com.oldbook.signin.CurrentLogin;
@@ -23,6 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
 /** The accounts of customers. */
 @Service
 public class CustomerService {
+
+	private static final int PAGE_SIZE = 20;
 
 	private record Credentials(long id, String passwordHash, boolean temporary, boolean expired,
 			boolean disabled) {
@@ -204,6 +214,48 @@ public class CustomerService {
 			throw CurrentLogin.signInRequired();
 		}
 		logins.endAll(Person.customer(id));
+	}
+
+	/** Newest first. A missing text finds everyone. */
+	CustomerList list(String text, int page) {
+		String cleaned = text == null ? "" : text;
+		String matches = """
+				FROM customer LEFT JOIN external_identity ON customer_id = customer.id AND provider = 'GOOGLE'
+				WHERE name_search LIKE :name ESCAPE '!' OR strpos(phone, nullif(:phone, '')) > 0
+				   OR strpos(lower(email), lower(:text)) > 0
+				""";
+		Map<String, Object> search = Map.of("name", Text.searchPattern(cleaned), "phone",
+				PhoneNumber.normalize(cleaned), "text", cleaned);
+		long total = jdbc.sql("SELECT count(*) " + matches).params(search).query(Long.class).single();
+		List<CustomerRow> rows = jdbc.sql("""
+				SELECT customer.id, name, phone, subject IS NOT NULL AS google_linked, email AS google_email,
+				       customer.created_at AS registered_at, disabled_at IS NOT NULL AS disabled,
+				       (SELECT count(*) FROM orders WHERE orders.customer_id = customer.id) AS orders
+				""" + matches + "ORDER BY customer.created_at DESC, customer.id DESC LIMIT :size OFFSET :skipped")
+				.params(search)
+				.param("size", PAGE_SIZE)
+				.param("skipped", (page - 1) * PAGE_SIZE)
+				.query(CustomerRow.class)
+				.list();
+		return new CustomerList(rows, total, (int) Math.ceilDiv(total, PAGE_SIZE));
+	}
+
+	/** Everything the owner may see about one customer. */
+	CustomerDetails details(long id) {
+		return jdbc.sql("""
+				SELECT name, phone, subject IS NOT NULL AS google_linked, email, province, ward, street,
+				       customer.created_at AS registered_at, disabled_at IS NOT NULL AS disabled
+				FROM customer LEFT JOIN external_identity ON customer_id = customer.id AND provider = 'GOOGLE'
+				WHERE customer.id = :id
+				""")
+				.param("id", id)
+				.query((row, number) -> new CustomerDetails(id, row.getString("name"), row.getString("phone"),
+						row.getBoolean("google_linked"), row.getString("email"),
+						row.getString("province") == null ? null
+								: new Address(row.getString("province"), row.getString("ward"), row.getString("street")),
+						row.getTimestamp("registered_at").toInstant(), row.getBoolean("disabled")))
+				.optional()
+				.orElseThrow(ApiException::notFound);
 	}
 
 	/**
