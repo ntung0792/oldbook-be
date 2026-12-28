@@ -95,8 +95,8 @@ and attempt limits. The rules for changing an order are in `order/Order.java`. D
 - A refresh token works once. If an old one is used again after 30 seconds, someone may have stolen it, so that login
   ends. Within 30 seconds it is probably a second tab, which gets an access token only.
 - A login ends after 30 days for customers and 7 days for the owner, and earlier by signing out, a new password, a
-  temporary password or deleting the account. The server remembers ended logins for a few minutes, so their access
-  tokens stop working too. After a command such as `set-owner` this takes up to a minute.
+  temporary password, or disabling or deleting the account. The server remembers ended logins for a few minutes, so
+  their access tokens stop working too. After a command such as `set-owner` this takes up to a minute.
 - The owner and customers have separate cookies, such as `owner-access` and `customer-access`. The address decides
   which ones count. A bad or old token never causes an error. It only means that the visitor is a guest.
 

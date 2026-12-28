@@ -125,6 +125,20 @@ class CustomerOrdersTest extends OrderTestBase {
 	}
 
 	@Test
+	void savesNothingForADisabledAccountAndKeepsItsOrders() throws Exception {
+		String code = code(placeAs(customer, forAccount()));
+		jdbc.sql("UPDATE customer SET disabled_at = now()").update();
+		placeAs(customer, forAccount()).andExpect(status().isUnauthorized());
+		assertThat(count("orders")).isEqualTo(1);
+		assertThat(quantity(book)).isEqualTo(8);
+
+		// The person can still order as a guest, with the same phone number.
+		place(order(book, 1, 50000)).andExpect(status().isCreated());
+		assertThat(jdbc.sql("SELECT customer_id FROM orders WHERE code = :code").param("code", code)
+				.query(Long.class).single()).isEqualTo(customerId("0900000123"));
+	}
+
+	@Test
 	void savesARepeatedAccountOrderOnce() throws Exception {
 		Input input = forAccount();
 		var first = placeAs(customer, input);
@@ -192,6 +206,12 @@ class CustomerOrdersTest extends OrderTestBase {
 	}
 
 	@Test
+	void refusesTheOrderWhenTheAccountIsBeingDisabled() throws Exception {
+		assertThat(placeWhile(() -> jdbc.sql("UPDATE customer SET disabled_at = now()").update())).isEqualTo(401);
+		assertNothingSaved();
+	}
+
+	@Test
 	void keepsAnOrderThatWasSavedJustBeforeTheAccountIsDeleted() throws Exception {
 		String code = code(placeAs(customer, forAccount()));
 		jdbc.sql("DELETE FROM customer WHERE phone = '0900000123'").update();
@@ -209,7 +229,7 @@ class CustomerOrdersTest extends OrderTestBase {
 				changed.countDown();
 				await().atMost(Duration.ofSeconds(30)).until(() -> jdbc.sql("""
 						SELECT count(*) FROM pg_stat_activity
-						WHERE wait_event_type = 'Lock' AND query LIKE '%FOR KEY SHARE%'
+						WHERE wait_event_type = 'Lock' AND query LIKE '%FOR SHARE%'
 						""").query(Integer.class).single() == 1);
 			}));
 			changed.await();
