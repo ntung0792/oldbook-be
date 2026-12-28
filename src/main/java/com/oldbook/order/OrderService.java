@@ -106,10 +106,11 @@ class OrderService {
 		return orders.findByCodeAndBrowserHash(code, browserHash).orElseThrow(ApiException::notFound);
 	}
 
-	/** An order, for a customer who knows both its code and its phone number. */
+	/** An order, for anyone who knows its code. A phone number must match as well, if there is one. */
 	@Transactional(readOnly = true)
 	Order find(String code, String phone) {
-		return orders.findByCodeAndPhone(code, phone).orElseThrow(ApiException::notFound);
+		return (phone == null ? orders.findByCode(code) : orders.findByCodeAndPhone(code, phone))
+				.orElseThrow(ApiException::notFound);
 	}
 
 	private static void checkSettings(OrderInput input, StoreSettings settings) {

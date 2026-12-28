@@ -34,6 +34,7 @@ interface OrderRepository extends JpaRepository<Order, Long> {
 
 	int countByPhoneAndStatus(String phone, OrderStatus status);
 
+	@EntityGraph(attributePaths = "items")
 	Optional<Order> findByCode(String code);
 
 	/** Other changes to this order wait until the transaction ends. */

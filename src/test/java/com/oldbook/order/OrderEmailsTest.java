@@ -100,9 +100,9 @@ class OrderEmailsTest extends OrderTestBase {
 		assertThat(plain).contains("Tiệm Sách Cũ", "Mã đơn hàng: " + code, "Sách <b> & \"bạn\" (Tốt, 2 cuốn): 100.000\u00a0₫",
 				"Phí giao hàng: 30.000\u00a0₫", "Tổng cộng: 130.000\u00a0₫", "Ngân hàng: Ngân hàng A",
 				"Số tài khoản: 0000 0000 0000", "Chủ tài khoản: NGUYEN THI MAU", "Nội dung: " + code,
-				"https://books.example.com/tra-cuu", "Gọi tiệm: 0900 000 000").doesNotContain("tiền mặt");
+				"https://books.example.com/tra-cuu#" + code, "Gọi tiệm: 0900 000 000").doesNotContain("tiền mặt");
 		assertThat(read(CUSTOMER, "HTML")).contains("Sách &lt;b&gt; &amp; &quot;bạn&quot;", "0000 0000 0000",
-				"href=\"https://books.example.com/tra-cuu\"").doesNotContain("Sách <b>");
+				"href=\"https://books.example.com/tra-cuu#" + code + "\"").doesNotContain("Sách <b>");
 		assertThat(read(OWNER, "Text")).contains("Thanh toán: chuyển khoản",
 				"https://books.example.com/quan-ly/don-hang/" + code);
 	}
@@ -118,12 +118,14 @@ class OrderEmailsTest extends OrderTestBase {
 		change(code, 0, "CONFIRMED", "").andExpect(status().isOk());
 		sender.sendWaiting();
 		assertThat(received()).containsExactly(CUSTOMER + ": Đơn " + code + " đã được xác nhận");
+		assertThat(read(CUSTOMER, "Text")).contains("https://books.example.com/tra-cuu#" + code);
 		emptyMailbox();
 
 		change(code, 1, "SHIPPED", ",\"shippingCode\":\"VD-1\",\"carrier\":\"Giao <A>\"").andExpect(status().isOk());
 		sender.sendWaiting();
 		assertThat(received()).containsExactly(CUSTOMER + ": Đơn " + code + " đang được giao");
-		assertThat(read(CUSTOMER, "Text")).contains("Mã vận đơn: VD-1", "Đơn vị vận chuyển: Giao <A>", "Đơn hàng " + code);
+		assertThat(read(CUSTOMER, "Text")).contains("Mã vận đơn: VD-1", "Đơn vị vận chuyển: Giao <A>", "Đơn hàng " + code,
+				"https://books.example.com/tra-cuu#" + code);
 		assertThat(read(CUSTOMER, "HTML")).contains("Giao &lt;A&gt;").doesNotContain("Giao <A>");
 		emptyMailbox();
 
