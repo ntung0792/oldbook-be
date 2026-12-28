@@ -25,17 +25,18 @@ class StoreController {
 	 *
 	 * @param emailsOn whether the store sends emails about orders, so asking for an address makes sense
 	 */
-	record PublicStore(@NotNull String name, String phone, String email, Integer deliveryFee,
+	record PublicStore(@NotNull String name, String address, String phone, String email, Integer deliveryFee,
 			@NotNull Boolean checkoutOpen, @NotNull List<PaymentMethod> paymentMethods,
 			@NotNull Boolean emailsOn) {
 	}
 
-	record OwnerSettings(@NotNull String name, String phone, String email,
+	record OwnerSettings(@NotNull String name, String address, String phone, String email,
 			Integer deliveryFee, @NotNull BankDetails bank) {
 	}
 
 	record SettingsInput(
 			@NotBlank @Size(max = 100) String name,
+			@Size(max = 200) String address,
 			@NotBlank @Pattern(regexp = "\\s*(\\+?[0-9][0-9 .-]{6,18}[0-9])?\\s*") String phone,
 			@Email @Size(max = 254) String email,
 			@Min(0) @Max(10_000_000) Integer deliveryFee,
@@ -53,7 +54,7 @@ class StoreController {
 	@GetMapping("/store")
 	PublicStore publicStore() {
 		StoreSettings settings = store.settings();
-		return new PublicStore(settings.name(), settings.phone(), settings.email(),
+		return new PublicStore(settings.name(), settings.address(), settings.phone(), settings.email(),
 				settings.deliveryFee(), settings.isCheckoutOpen(), settings.paymentMethods(),
 				mail.enabled());
 	}
@@ -61,13 +62,13 @@ class StoreController {
 	@GetMapping("/admin/settings")
 	OwnerSettings settings() {
 		StoreSettings settings = store.settings();
-		return new OwnerSettings(settings.name(), settings.phone(), settings.email(),
+		return new OwnerSettings(settings.name(), settings.address(), settings.phone(), settings.email(),
 				settings.deliveryFee(), settings.bank());
 	}
 
 	@PutMapping("/admin/settings")
 	OwnerSettings save(@Valid @RequestBody SettingsInput input) {
-		store.save(input.name(), input.phone(), input.email(), input.deliveryFee(), input.bank());
+		store.save(input.name(), input.address(), input.phone(), input.email(), input.deliveryFee(), input.bank());
 		return settings();
 	}
 }

@@ -15,6 +15,7 @@ public class StoreService {
 	public StoreSettings settings() {
 		return jdbc.sql("SELECT * FROM store_setting")
 				.query((row, number) -> new StoreSettings(row.getString("name"),
+						row.getString("address"),
 						row.getString("phone"),
 						row.getString("email"),
 						row.getObject("delivery_fee", Integer.class),
@@ -24,13 +25,14 @@ public class StoreService {
 	}
 
 	/** Replaces all settings. Without bank details, customers can only pay in cash. */
-	void save(String name, String phone, String email, Integer deliveryFee, BankDetails bank) {
+	void save(String name, String address, String phone, String email, Integer deliveryFee, BankDetails bank) {
 		BankDetails saved = bank == null ? BankDetails.EMPTY : bank;
 		jdbc.sql("""
-				UPDATE store_setting SET name = :name, phone = :phone, email = :email, delivery_fee = :fee,
-				    bank_name = :bank, bank_account_number = :number, bank_account_holder = :holder
+				UPDATE store_setting SET name = :name, address = :address, phone = :phone, email = :email,
+				    delivery_fee = :fee, bank_name = :bank, bank_account_number = :number, bank_account_holder = :holder
 				""")
 				.param("name", name.strip())
+				.param("address", textOrNull(address))
 				.param("phone", phone.strip())
 				.param("email", textOrNull(email))
 				.param("fee", deliveryFee)

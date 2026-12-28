@@ -58,7 +58,7 @@ class StartupTest {
 
 		try (var context = start()) {
 			assertThat(context.getBean(StoreService.class).settings())
-					.isEqualTo(new StoreSettings("Tiệm A", "0900000000", null, 25000, BankDetails.EMPTY));
+					.isEqualTo(new StoreSettings("Tiệm A", null, "0900000000", null, 25000, BankDetails.EMPTY));
 		}
 	}
 
