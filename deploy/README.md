@@ -137,6 +137,9 @@ for a new password go only to verified ones. Customers verify their address in t
 the Google account that has the same address. After a rollback, the older server sends links to addresses that are not
 verified again.
 
+**The update that lets the owner delete books** changes no data. After a rollback, the older server cannot cancel an order
+that contains a deleted book. Everything else about such an order works.
+
 To roll back, put the old versions back in `.env` and run the same command. The older server also works with the newer
 database, unless the notes of an update say otherwise. In that case, restore the backup from step 1.
 

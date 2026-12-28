@@ -55,6 +55,7 @@ class PlaceOrderTest extends OrderTestBase {
 				.andExpect(jsonPath("$.subtotal").value(110000))
 				.andExpect(jsonPath("$.deliveryFee").value(30000))
 				.andExpect(jsonPath("$.total").value(140000))
+				.andExpect(jsonPath("$.paymentStatus").value("UNPAID"))
 				.andExpect(jsonPath("$.bank.accountHolder").value("NGUYEN THI MAU"));
 		confirmation(code, new Cookie("browser", "x")).andExpect(status().isNotFound());
 		confirmation(code, new Cookie("browser", "")).andExpect(status().isNotFound());
@@ -63,8 +64,12 @@ class PlaceOrderTest extends OrderTestBase {
 		assertThat(jdbc.sql("SELECT browser_hash FROM orders").query(String.class).single())
 				.isNotEqualTo(cookie.getValue());
 
+		jdbc.sql("UPDATE orders SET payment_status = 'PAID'").update();
+		confirmation(code, cookie).andExpect(jsonPath("$.paymentStatus").value("PAID"))
+				.andExpect(jsonPath("$.bank").isEmpty());
+
 		// Nobody should still pay for a cancelled order.
-		jdbc.sql("UPDATE orders SET status = 'CANCELLED'").update();
+		jdbc.sql("UPDATE orders SET status = 'CANCELLED', payment_status = 'UNPAID'").update();
 		confirmation(code, cookie).andExpect(jsonPath("$.bank").isEmpty());
 	}
 

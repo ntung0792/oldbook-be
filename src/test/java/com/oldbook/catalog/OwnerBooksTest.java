@@ -222,6 +222,57 @@ class OwnerBooksTest {
 		search("s_").andExpect(jsonPath("$.total").value(0));
 	}
 
+	// Deleting
+
+	@Test
+	void deletesTheChosenBooksAndReleasesTheirPhotos() throws Exception {
+		long first = add(book("title", "Một"));
+		long second = add(book("title", "Hai", "visible", false));
+		add(book("title", "Ba"));
+		// A book that is already gone does not matter.
+		delete(Map.of("ids", List.of(first, second, 0))).andExpect(status().isNoContent());
+		search("").andExpect(jsonPath("$.books[*].title").value(contains("Ba")));
+		send("GET", "/books/" + first, null).andExpect(status().isNotFound());
+		send("PUT", "/books/" + first, book("loadedQuantity", 1)).andExpect(status().isNotFound());
+		assertThat(jdbc.sql("SELECT count(*) FROM book_photo WHERE book_id IS NULL AND created_at > now() - interval '1 hour'")
+				.query(Integer.class).single()).isGreaterThanOrEqualTo(2);
+		mvc.perform(MockMvcRequestBuilders.get("/api/books/" + first)).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void deletesAllBooksThatASearchFinds() throws Exception {
+		for (int i = 0; i < 21; i++) {
+			add(book("title", "Sách cũ " + i));
+		}
+		add(book("title", "100% may mắn"));
+		delete(Map.of("allFound", "%")).andExpect(status().isNoContent());
+		search("").andExpect(jsonPath("$.total").value(21));
+		add(book("title", "Khác"));
+		delete(Map.of("allFound", "sach cu")).andExpect(status().isNoContent());
+		search("").andExpect(jsonPath("$.books[*].title").value(contains("Khác")));
+		delete(Map.of("allFound", "")).andExpect(status().isNoContent());
+		search("").andExpect(jsonPath("$.total").value(0));
+		send("DELETE", "/categories/" + category, null).andExpect(status().isNoContent());
+	}
+
+	@Test
+	void deletesNothingWithoutAClearChoice() throws Exception {
+		long id = add(book());
+		for (Map<String, ?> unclear : List.<Map<String, ?>>of(Map.of(), Map.of("ids", List.of()), Map.of("ids", List.of(id), "allFound", ""))) {
+			delete(unclear).andExpect(status().isBadRequest());
+		}
+		var request = MockMvcRequestBuilders.post("/api/admin/books/deletion").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"allFound\":\"\"}").with(csrf());
+		mvc.perform(request).andExpect(status().isUnauthorized());
+		// A customer is refused like a guest.
+		mvc.perform(request.with(user("1").roles("CUSTOMER"))).andExpect(status().isUnauthorized());
+		search("").andExpect(jsonPath("$.total").value(1));
+	}
+
+	private ResultActions delete(Map<String, ?> which) throws Exception {
+		return send("POST", "/books/deletion", which);
+	}
+
 	// Categories
 
 	@Test

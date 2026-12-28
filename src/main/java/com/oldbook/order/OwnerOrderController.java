@@ -1,6 +1,7 @@
 package com.oldbook.order;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 import com.oldbook.common.Text;
@@ -27,10 +28,12 @@ class OwnerOrderController {
 
 	/**
 	 * @param q part of an order code or phone number
+	 * @param from the first day, in Vietnamese time
+	 * @param to the last day, which is included
 	 * @param customerId only orders placed with this account
 	 */
-	record OrderSearch(@Size(max = 100) String q, OrderStatus status, PaymentStatus paymentStatus, Long customerId,
-			@NotNull @Min(1) @Max(100_000) Integer page) {
+	record OrderSearch(@Size(max = 100) String q, OrderStatus status, PaymentStatus paymentStatus, LocalDate from,
+			LocalDate to, Long customerId, @NotNull @Min(1) @Max(100_000) Integer page) {
 
 		OrderSearch {
 			q = Text.clean(q);
@@ -83,8 +86,8 @@ class OwnerOrderController {
 	/** Uses POST, so a phone number never appears in an address. */
 	@PostMapping("/search")
 	OwnerOrderList search(@Valid @RequestBody OrderSearch input) {
-		Page<Order> found = orders.search(input.q(), input.status(), input.paymentStatus(), input.customerId(),
-				input.page());
+		Page<Order> found = orders.search(input.q(), input.status(), input.paymentStatus(), input.from(),
+				input.to(), input.customerId(), input.page());
 		return new OwnerOrderList(found.map(OwnerOrderController::row).toList(), found.getTotalElements(),
 				found.getTotalPages());
 	}

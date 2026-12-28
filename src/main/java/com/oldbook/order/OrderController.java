@@ -41,7 +41,7 @@ class OrderController {
 	/** @param bank where to send the money. Missing when no transfer is expected. */
 	record Confirmation(@NotNull String code, @NotNull Instant placedAt, @NotNull List<OrderedBook> items,
 			@NotNull Integer subtotal, @NotNull Integer deliveryFee, @NotNull Integer total,
-			@NotNull PaymentMethod paymentMethod, BankDetails bank) {
+			@NotNull PaymentMethod paymentMethod, @NotNull PaymentStatus paymentStatus, BankDetails bank) {
 	}
 
 	/** A wrong value of any kind only gives "not found", so the answer never tells which one is wrong. */
@@ -91,7 +91,7 @@ class OrderController {
 		Order order = orders.getForBrowser(code, browserCookie.hash(cookie));
 		return new Confirmation(order.getCode(), order.getCreatedAt(), OrderedBook.listOf(order),
 				order.getSubtotal(), order.getDeliveryFee(), order.getTotal(), order.getPaymentMethod(),
-				order.awaitsTransfer() ? store.settings().bank() : null);
+				order.getPaymentStatus(), order.awaitsTransfer() ? store.settings().bank() : null);
 	}
 
 	/** Uses POST, so the phone number never appears in an address. */
