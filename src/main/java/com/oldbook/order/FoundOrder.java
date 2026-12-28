@@ -13,24 +13,21 @@ import jakarta.validation.constraints.NotNull;
  * An order as order lookup shows it. The recipient's details are partly hidden here, so the full details never
  * leave the server. The email address is left out completely.
  *
- * @param recipientName missing, like the phone number and address, when the customer entered only the order code
  * @param bank where to send the money. Missing when no transfer is expected.
  */
 record FoundOrder(@NotNull String code, @NotNull Instant placedAt, @NotNull OrderStatus status,
 		@NotNull PaymentStatus paymentStatus, @NotNull PaymentMethod paymentMethod, @NotNull List<OrderedBook> items,
 		@NotNull Integer subtotal, @NotNull Integer deliveryFee, @NotNull Integer total,
-		String recipientName, String phone, String address, BankDetails bank,
+		@NotNull String recipientName, @NotNull String phone, @NotNull String address, BankDetails bank,
 		String shippingCode, String carrier) {
 
 	private static final String DOT = "•";
 
-	static FoundOrder of(Order order, BankDetails storeAccount, boolean withRecipient) {
+	static FoundOrder of(Order order, BankDetails storeAccount) {
 		return new FoundOrder(order.getCode(), order.getCreatedAt(), order.getStatus(), order.getPaymentStatus(),
 				order.getPaymentMethod(), OrderedBook.listOf(order), order.getSubtotal(), order.getDeliveryFee(),
-				order.getTotal(), withRecipient ? hideName(order.getRecipientName()) : null,
-				withRecipient ? hidePhone(order.getPhone()) : null,
-				withRecipient ? DOT.repeat(6) + ", " + order.getProvince() : null,
-				order.awaitsTransfer() ? storeAccount : null,
+				order.getTotal(), hideName(order.getRecipientName()), hidePhone(order.getPhone()),
+				DOT.repeat(6) + ", " + order.getProvince(), order.awaitsTransfer() ? storeAccount : null,
 				order.getShippingCode(), order.getCarrier());
 	}
 
