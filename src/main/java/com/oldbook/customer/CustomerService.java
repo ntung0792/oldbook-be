@@ -24,7 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CustomerService {
 
-	private record Credentials(long id, String passwordHash, boolean temporary, boolean expired) {
+	private record Credentials(long id, String passwordHash, boolean temporary, boolean expired,
+			boolean disabled) {
 	}
 
 	/** @param passwordHash what the entered password was compared with */
@@ -56,19 +57,21 @@ public class CustomerService {
 	}
 
 	/**
-	 * Keeps the account until the current transaction ends. Deleting it at the same moment waits, or came first.
-	 * Refuses while the password is a temporary one.
+	 * Keeps the account as it is until the current transaction ends. Deleting or disabling it at the same moment waits,
+	 * or came first. Refuses while the account is disabled or the password is a temporary one.
 	 */
 	public void hold(long id) {
-		jdbc.sql("SELECT id FROM customer WHERE id = :id AND temporary_until IS NULL FOR KEY SHARE")
+		jdbc.sql("""
+				SELECT id FROM customer WHERE id = :id AND temporary_until IS NULL AND disabled_at IS NULL FOR SHARE
+				""")
 				.param("id", id).query(Long.class).optional().orElseThrow(CurrentLogin::signInRequired);
 	}
 
-	/** What the customer may do now. Empty when the account or the temporary password has ended. */
+	/** What the customer may do now. Empty when it is disabled, or it or the temporary password has ended. */
 	Optional<Role> currentRole(Person customer) {
 		return jdbc.sql("""
 				SELECT CASE WHEN temporary_until IS NULL THEN 'CUSTOMER' ELSE 'PASSWORD_CHANGE' END FROM customer
-				WHERE id = :id AND (temporary_until IS NULL OR temporary_until > now())
+				WHERE id = :id AND disabled_at IS NULL AND (temporary_until IS NULL OR temporary_until > now())
 				""")
 				.param("id", customer.customerId())
 				.query(String.class)
@@ -94,19 +97,22 @@ public class CustomerService {
 	Checked checkSignIn(String phone, String password) {
 		Credentials found = jdbc.sql("""
 				SELECT id, password_hash, temporary_until IS NOT NULL AS temporary,
-				       coalesce(temporary_until <= now(), false) AS expired
+				       coalesce(temporary_until <= now(), false) AS expired, disabled_at IS NOT NULL AS disabled
 				FROM customer WHERE phone = :phone
 				""")
 				.param("phone", phone)
 				.query(Credentials.class)
 				.optional()
-				.orElse(new Credentials(0, null, false, false));
+				.orElse(new Credentials(0, null, false, false, false));
 		String entered = found.temporary() ? TemporaryPassword.normalize(password) : password;
 		if (!passwords.matches(entered, found.passwordHash())) {
 			throw new ApiException(HttpStatus.UNAUTHORIZED, "SIGN_IN_FAILED");
 		}
+		// Only someone who knows the password gets here.
+		if (found.disabled()) {
+			throw new ApiException(HttpStatus.UNAUTHORIZED, "ACCOUNT_DISABLED");
+		}
 		if (found.expired()) {
-			// Only someone who knows the temporary password gets here.
 			throw new ApiException(HttpStatus.UNAUTHORIZED, "TEMPORARY_PASSWORD_EXPIRED");
 		}
 		return new Checked(found.id(), found.passwordHash());
@@ -169,8 +175,11 @@ public class CustomerService {
 	@Transactional
 	void changePassword(long id, String newPassword) {
 		PasswordRules.check("newPassword", newPassword, get(id).phone());
-		// The owner may have created a temporary password since the current one was checked. That one wins.
-		int changed = jdbc.sql("UPDATE customer SET password_hash = :hash WHERE id = :id AND temporary_until IS NULL")
+		// The owner may have disabled the account or created a temporary password since the current one was checked.
+		int changed = jdbc.sql("""
+				UPDATE customer SET password_hash = :hash
+				WHERE id = :id AND temporary_until IS NULL AND disabled_at IS NULL
+				""")
 				.param("hash", passwords.hash(newPassword))
 				.param("id", id)
 				.update();
@@ -182,11 +191,29 @@ public class CustomerService {
 
 	/** Finds an account by its complete phone number. */
 	FoundCustomer find(String phone) {
-		return jdbc.sql("SELECT id, name, phone, created_at AS registered_at FROM customer WHERE phone = :phone")
+		return jdbc.sql("""
+				SELECT id, name, phone, created_at AS registered_at, disabled_at IS NOT NULL AS disabled
+				FROM customer WHERE phone = :phone
+				""")
 				.param("phone", phone)
 				.query(FoundCustomer.class)
 				.optional()
 				.orElseThrow(ApiException::notFound);
+	}
+
+	/** Closes the account and signs the customer out everywhere, or opens it again. Its orders do not change. */
+	@Transactional
+	void setDisabled(long id, boolean disabled) {
+		int changed = jdbc.sql("UPDATE customer SET disabled_at = CASE WHEN :disabled THEN now() END WHERE id = :id")
+				.param("disabled", disabled)
+				.param("id", id)
+				.update();
+		if (changed == 0) {
+			throw ApiException.notFound();
+		}
+		if (disabled) {
+			logins.endAll(Person.customer(id));
+		}
 	}
 
 	/** Replaces the password by a random one for 24 hours, and signs the customer out everywhere. */
@@ -214,7 +241,8 @@ public class CustomerService {
 	void replaceTemporaryPassword(long id, String newPassword) {
 		// Locked, so a newer temporary password from the owner either comes first or waits.
 		String temporaryHash = jdbc.sql("""
-				SELECT password_hash FROM customer WHERE id = :id AND temporary_until > now() FOR UPDATE
+				SELECT password_hash FROM customer
+				WHERE id = :id AND temporary_until > now() AND disabled_at IS NULL FOR UPDATE
 				""")
 				.param("id", id)
 				.query(String.class)

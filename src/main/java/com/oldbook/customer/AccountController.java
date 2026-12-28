@@ -139,7 +139,10 @@ class AccountController {
 			limitFailures(request, () -> customers.checkCurrentPassword(id, input.currentPassword()));
 			customers.changePassword(id, input.newPassword());
 		}
-		signIns.start(Person.customer(id), () -> Role.CUSTOMER, response);
+		signIns.start(Person.customer(id), () -> {
+			customers.hold(id);
+			return Role.CUSTOMER;
+		}, response);
 	}
 
 	/** Uses POST, because the password must not be in the address and DELETE has no body. */

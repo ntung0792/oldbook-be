@@ -7,13 +7,16 @@ import com.oldbook.common.Text;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The owner helps a customer who forgot the password. There is no list of customers. */
+/** The owner finds one customer, helps with a forgotten password, or disables the account. There is no list. */
 @RestController
 @RequestMapping("/api/admin/customers")
 class OwnerCustomerController {
@@ -26,7 +29,11 @@ class OwnerCustomerController {
 		}
 	}
 
-	record FoundCustomer(@NotNull Long id, @NotNull String name, @NotNull String phone, @NotNull Instant registeredAt) {
+	record FoundCustomer(@NotNull Long id, @NotNull String name, @NotNull String phone, @NotNull Instant registeredAt,
+			@NotNull Boolean disabled) {
+	}
+
+	record AccountStatus(@NotNull Boolean disabled) {
 	}
 
 	/** The only time anyone can read this password. */
@@ -43,6 +50,12 @@ class OwnerCustomerController {
 	@PostMapping("/search")
 	FoundCustomer search(@Valid @RequestBody CustomerSearch input) {
 		return customers.find(input.phone());
+	}
+
+	@PutMapping("/{id}/status")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void changeStatus(@PathVariable long id, @Valid @RequestBody AccountStatus input) {
+		customers.setDisabled(id, input.disabled());
 	}
 
 	@PostMapping("/{id}/temporary-password")
