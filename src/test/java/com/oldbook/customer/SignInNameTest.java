@@ -166,6 +166,12 @@ class SignInNameTest {
 		changeNames("mau@example.com", null, PASSWORD).andExpect(status().isTooManyRequests());
 	}
 
+	/** Emails are off in this test. */
+	@Test
+	void offersNoLinkForANewPasswordWithoutEmails() throws Exception {
+		send(post("/api/customer/password-reset"), "{\"login\":\"mot.sach\"}").andExpect(status().isNotFound());
+	}
+
 	@Test
 	void understandsTheWebsiteBeforeNicknames() throws Exception {
 		send(post("/api/customer/session"), "{\"phone\":\"0900000123\",\"password\":\"%s\"}".formatted(PASSWORD))

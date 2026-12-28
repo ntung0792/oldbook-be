@@ -18,8 +18,8 @@ spring:
 
   task:
     scheduling:
-      # One for emails, so a slow mail service never delays the other tasks.
-      pool.size: 2
+      # Two for emails, so a slow mail service never delays the other tasks.
+      pool.size: 3
 
   jackson:
     deserialization:
@@ -42,7 +42,7 @@ google:
   client-id: ${GOOGLE_CLIENT_ID:}
   keys-url: https://www.googleapis.com/oauth2/v3/certs
 
-# Emails about orders. An empty host turns them off.
+# Emails about orders and forgotten passwords. An empty host turns them off.
 mail:
   host: ${MAIL_HOST:}
   port: ${MAIL_PORT:587}

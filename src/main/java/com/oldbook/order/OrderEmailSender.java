@@ -5,6 +5,8 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import com.oldbook.mail.EmailText;
+import com.oldbook.mail.Mailer;
 import com.oldbook.order.OrderEmails.Kind;
 import com.oldbook.store.MailProperties;
 import com.oldbook.store.StoreService;
@@ -28,7 +30,7 @@ class OrderEmailSender {
 	private record Waiting(long id, long orderId, Kind kind) {
 	}
 
-	private record Letter(String to, String storeName, OrderEmailText text) {
+	private record Letter(String to, String storeName, EmailText text) {
 	}
 
 	private final JdbcClient jdbc;

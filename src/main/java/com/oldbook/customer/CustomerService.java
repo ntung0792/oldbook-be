@@ -113,6 +113,12 @@ public class CustomerService {
 		return Optional.ofNullable(customer.accountEmail()).or(() -> usableGoogleEmail(customer));
 	}
 
+	/** Where to send the link for a new password. Empty when there is no address, or only the owner can help. */
+	Optional<String> emailForReset(long id) {
+		return jdbc.sql("SELECT id FROM customer WHERE id = :id AND temporary_until IS NULL AND disabled_at IS NULL")
+				.param("id", id).query(Long.class).optional().flatMap(this::email);
+	}
+
 	private static Optional<String> usableGoogleEmail(Customer customer) {
 		return Optional.ofNullable(customer.googleEmail())
 				.filter(email -> email.length() <= EmailAddress.MAX_LENGTH && email.matches(EmailAddress.PATTERN));
@@ -230,10 +236,14 @@ public class CustomerService {
 		}
 	}
 
-	/** Changes the other names used to sign in. A missing one is removed. */
+	/** Changes the other names used to sign in. A missing one is removed. A link sent to the old address stops working. */
 	void changeNames(long id, String email, String nickname) {
 		try {
-			jdbc.sql("UPDATE customer SET account_email = :email, nickname = :nickname WHERE id = :id")
+			// One statement, because a transaction could not find out which name is taken after a failure.
+			jdbc.sql("""
+					WITH forgotten AS (DELETE FROM password_reset WHERE customer_id = :id)
+					UPDATE customer SET account_email = :email, nickname = :nickname WHERE id = :id
+					""")
 					.param("email", email)
 					.param("nickname", nickname)
 					.param("id", id)
@@ -309,6 +319,18 @@ public class CustomerService {
 		return hash;
 	}
 
+	/** Sets the password of a customer who proved with a link by email who they are, and signs them out everywhere. */
+	@Transactional
+	void resetPassword(long id, String newPassword) {
+		changePassword(id, newPassword);
+		// The customer may have tried the old password too often.
+		limiter.clear(Kind.CUSTOMER_PHONE, attemptsFor(id));
+	}
+
+	private void forgetReset(long id) {
+		jdbc.sql("DELETE FROM password_reset WHERE customer_id = :id").param("id", id).update();
+	}
+
 	private void checkNewPassword(long id, String newPassword) {
 		Customer customer = get(id);
 		PasswordRules.check("newPassword", newPassword, customer.phone(), customer.accountEmail(), customer.nickname());
@@ -329,6 +351,7 @@ public class CustomerService {
 		if (changed == 0) {
 			throw CurrentLogin.signInRequired();
 		}
+		forgetReset(id);
 		logins.endAll(Person.customer(id));
 	}
 
@@ -430,6 +453,7 @@ public class CustomerService {
 				.query((row, number) -> row.getTimestamp("temporary_until").toInstant())
 				.optional()
 				.orElseThrow(ApiException::notFound);
+		forgetReset(id);
 		logins.endAll(Person.customer(id));
 		limiter.clear(Kind.CUSTOMER_PHONE, attemptsFor(id));
 		return new NewTemporaryPassword(password, validUntil);
