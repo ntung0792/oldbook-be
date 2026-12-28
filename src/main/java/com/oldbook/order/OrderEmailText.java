@@ -99,7 +99,7 @@ final class OrderEmailText {
 
 		/** @param carrier the delivery company, can be missing */
 		Builder highlight(String label, String value, String carrier) {
-			html.append("<div style=\"%spadding:16px 20px;background:#ffd033;border-radius:6px\">".formatted(TEXT))
+			html.append("<div style=\"%spadding:16px 20px;background:#e9ddc6;border-radius:6px\">".formatted(TEXT))
 					.append("<strong>%s</strong><br>".formatted(escape(label)))
 					.append("<span style=\"font-size:24px;font-weight:bold\">%s</span>".formatted(escape(value)));
 			plain.append(label).append(": ").append(value).append("\n");
@@ -123,7 +123,7 @@ final class OrderEmailText {
 			details.values().removeIf(value -> value == null);
 
 			String title = "Chuyển khoản để tiệm xác nhận";
-			html.append("<div style=\"%spadding:16px 20px;border:1px solid #d9dce3;border-radius:6px\">".formatted(TEXT))
+			html.append("<div style=\"%spadding:16px 20px;border:1px solid #e9ddc6;border-radius:6px\">".formatted(TEXT))
 					.append("<strong>%s</strong><table role=\"presentation\" style=\"margin-top:8px\">".formatted(title));
 			plain.append(title).append("\n");
 			details.forEach((name, value) -> {
