@@ -53,7 +53,7 @@ abstract class OrderTestBase {
 
 	@AfterEach
 	void clear() {
-		for (String table : List.of("order_event", "order_item", "orders", "attempt", "book_photo", "book",
+		for (String table : List.of("order_email", "order_event", "order_item", "orders", "attempt", "book_photo", "book",
 				"category")) {
 			jdbc.sql("DELETE FROM " + table).update();
 		}

@@ -119,10 +119,46 @@ account of its own, so customers can pay by transfer only after the owner enters
 put the old `compose.yaml` and `STORE_MODE` back: the old value, or `real` for a store that was first installed with the
 new version.
 
+**The update that adds order emails and the shipping code** keeps all data. Update the website and the server together,
+because the old website cannot ship orders any more. Copy the new `compose.yaml` into the folder. Emails stay off until
+you add their settings, see [Emails about orders](#emails-about-orders). After a rollback, the older server sends no
+emails. Emails that wait at that moment are sent if you update again within 24 hours.
+
 To roll back, put the old versions back in `.env` and run the same command. The older server also works with the newer
 database, unless the notes of an update say otherwise. In that case, restore the backup from step 1.
 
 If `compose.yaml` or a script changed as well, copy the new files into the folder. Keep your `.env`.
+
+## Emails about orders
+
+This is optional. With it, customers who enter an email address hear when their order is placed, confirmed, shipped or
+cancelled, and you hear about every new order. Without it, the checkout does not ask for an address.
+
+**With Gmail**, for up to about 500 emails a day:
+
+1. Turn on 2-step verification for the Google account: <https://myaccount.google.com/security>
+2. Create an app password at <https://myaccount.google.com/apppasswords>. It opens only this account's mail and can be
+   deleted there at any time. Never use your normal password.
+3. Fill in `.env`:
+
+   ```
+   MAIL_HOST=smtp.gmail.com
+   MAIL_PORT=587
+   MAIL_USERNAME=the Gmail address
+   MAIL_PASSWORD=the app password, without spaces
+   MAIL_FROM=the same Gmail address
+   MAIL_OWNER=where you want to hear about new orders
+   STORE_URL=the address of the store, for example https://books.example.com
+   ```
+
+4. Run `docker compose up -d --wait`, place an order with your own email address, and look at the order in the owner area.
+
+**On a DigitalOcean server**, ports 25, 465 and 587 are blocked. Use a mail provider that accepts port 2525, with the
+domain of the store, and add the DNS records that the provider asks for. Without them, emails land in the spam folder.
+
+If an email cannot be sent, the store tries again for 24 hours. The order page shows this. To see the reason, run
+`docker compose logs api | grep "was not sent"`. `MailAuthenticationException` means that the username or app password is
+wrong. A wrong address or `STORE_URL` stops the server at the start with a message that names the setting.
 
 ## Sign-in with Google
 
@@ -162,7 +198,7 @@ This replaces the username and the password, and signs out the owner everywhere.
 
 ## Help a customer who forgot the password
 
-The store sends no email or text messages, so customers call. Nobody can look up a password, not even the owner.
+The store sends no emails about passwords, so customers call. Nobody can look up a password, not even the owner.
 
 1. Ask for the phone number of the account and end the call.
 2. In the owner area, open "Khách hàng", search for the phone number and open the customer.

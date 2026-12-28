@@ -264,6 +264,8 @@ class PlaceOrderTest extends OrderTestBase {
 		}
 		String code = code(place(order(book, 1, 50000).with("email", "\" Khach.Hang+sach@mail.example.com \"")));
 		assertThat(savedEmail(code)).isEqualTo("Khach.Hang+sach@mail.example.com");
+		// Without settings for emails, none is prepared.
+		assertThat(count("order_email")).isZero();
 	}
 
 	private String savedEmail(String code) {

@@ -13,6 +13,13 @@ x-server: &server
     VISITOR_KEY: ${VISITOR_KEY:?Set VISITOR_KEY in .env}
     TOKEN_KEY: ${TOKEN_KEY:?Set TOKEN_KEY in .env}
     GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+    MAIL_HOST: ${MAIL_HOST:-}
+    MAIL_PORT: ${MAIL_PORT:-587}
+    MAIL_USERNAME: ${MAIL_USERNAME:-}
+    MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+    MAIL_FROM: ${MAIL_FROM:-}
+    MAIL_OWNER: ${MAIL_OWNER:-}
+    STORE_URL: ${STORE_URL:-}
     PHOTO_DIR: /photos
     DB_URL: jdbc:postgresql://db:5432/oldbook
     DB_USERNAME: oldbook

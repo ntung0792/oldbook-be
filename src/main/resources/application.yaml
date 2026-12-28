@@ -16,6 +16,11 @@ spring:
     properties:
       hibernate.jdbc.time_zone: UTC
 
+  task:
+    scheduling:
+      # One for emails, so a slow mail service never delays the other tasks.
+      pool.size: 2
+
   jackson:
     deserialization:
       # Amounts and quantities are whole numbers. Without this, 1.9 would silently become 1.
@@ -40,6 +45,14 @@ google:
 # Emails about orders. An empty host turns them off.
 mail:
   host: ${MAIL_HOST:}
+  port: ${MAIL_PORT:587}
+  username: ${MAIL_USERNAME:}
+  password: ${MAIL_PASSWORD:}
+  from: ${MAIL_FROM:}
+  owner: ${MAIL_OWNER:}
+  store-url: ${STORE_URL:}
+  encrypted: true
+  check-every: PT5S
 
 photos:
   directory: ${PHOTO_DIR:}

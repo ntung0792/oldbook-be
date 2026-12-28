@@ -115,6 +115,15 @@ and attempt limits. The rules for changing an order are in `order/Order.java`. D
 - The tests use a Google of their own, see `FakeGoogle`. To try the real one, follow the deploy guide and start the
   server with `GOOGLE_CLIENT_ID` set.
 
+## How emails about orders work
+
+- Placing an order or changing its status saves a row in `order_email` in the same transaction. A task sends the waiting
+  rows every 5 seconds (`OrderEmailSender`), so nobody waits for the mail service and a restart loses nothing.
+- The row has no address and no text. Both come from the order when the email is sent, so a corrected address counts.
+- After a failure it tries again with growing pauses, for up to 24 hours.
+- An empty `MAIL_HOST` turns emails off. This is the default, also for development.
+- The tests send to a mailbox in a container (Mailpit). No test sends a real email.
+
 ## Rules for this code
 
 - Every error response has a fixed `code`, and `fields` when input is wrong. The website turns codes into messages.
@@ -122,5 +131,5 @@ and attempt limits. The rules for changing an order are in `order/Order.java`. D
 - Everything under `/api/customer` needs the role `CUSTOMER`, except registration, `/api/customer/session` and
   signing in with Google.
 - Every change needs the `XSRF-TOKEN` cookie repeated in the `X-XSRF-TOKEN` header.
-- Logs never contain request bodies, cookies, network addresses, search terms or order codes.
+- Logs never contain request bodies, cookies, network addresses, search terms, order codes or email addresses.
 - This repository is public. Never commit secrets, real personal details or production settings.

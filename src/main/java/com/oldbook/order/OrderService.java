@@ -36,14 +36,16 @@ class OrderService {
 	private final StoreService store;
 	private final AttemptLimiter limiter;
 	private final CustomerService customers;
+	private final OrderEmails emails;
 
 	OrderService(OrderRepository orders, BookRepository books, StoreService store, AttemptLimiter limiter,
-			CustomerService customers) {
+			CustomerService customers, OrderEmails emails) {
 		this.orders = orders;
 		this.books = books;
 		this.store = store;
 		this.limiter = limiter;
 		this.customers = customers;
+		this.emails = emails;
 	}
 
 	/**
@@ -81,7 +83,9 @@ class OrderService {
 				.map(item -> OrderItem.of(locked.get(item.bookId()), item.quantity()))
 				.toList();
 		input.items().forEach(item -> locked.get(item.bookId()).reserve(item.quantity()));
-		return orders.save(new Order(OrderCode.create(), input, items, browserHash, customerId));
+		Order order = orders.save(new Order(OrderCode.create(), input, items, browserHash, customerId));
+		emails.addForNewOrder(order);
+		return order;
 	}
 
 	/** An order, but only for the browser that placed it. */
