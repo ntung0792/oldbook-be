@@ -36,15 +36,17 @@ import org.springframework.web.bind.annotation.RestController;
 class AccountController {
 
 	/**
-	 * @param phone missing when the account was created with Google. Then it has no password either.
+	 * @param phone used to sign in. Missing when the account was created with Google. Then it has no password either.
+	 * @param contactPhone only for an account without the other number, and only when the customer saved one
 	 * @param address missing when the customer has not saved one
 	 * @param google missing when no Google account is linked
 	 */
-	record Account(@NotNull String name, String phone, Address address, GoogleLink google) {
+	record Account(@NotNull String name, String phone, String contactPhone, Address address, GoogleLink google) {
 
 		static Account of(Customer customer) {
-			return new Account(customer.name(), customer.phone(), customer.province() == null ? null
-					: new Address(customer.province(), customer.ward(), customer.street()),
+			return new Account(customer.name(), customer.phone(), customer.contactPhone(),
+					customer.province() == null ? null
+							: new Address(customer.province(), customer.ward(), customer.street()),
 					customer.googleLinked() ? new GoogleLink(customer.googleEmail()) : null);
 		}
 	}
@@ -55,11 +57,17 @@ class AccountController {
 	record Address(@NotNull String province, @NotNull String ward, @NotNull String street) {
 	}
 
-	/** @param address missing to save no address */
-	record AccountInput(@NotNull @Size(min = 2, max = 100) String name, @Valid AddressInput address) {
+	/**
+	 * @param address missing to save no address
+	 * @param contactPhone missing to save none. It is ignored when the account has a phone number to sign in with.
+	 */
+	record AccountInput(@NotNull @Size(min = 2, max = 100) String name, @Valid AddressInput address,
+			@Pattern(regexp = PhoneNumber.PATTERN) String contactPhone) {
 
 		AccountInput {
 			name = Text.clean(name);
+			contactPhone = Text.clean(contactPhone);
+			contactPhone = contactPhone == null ? null : PhoneNumber.normalize(contactPhone);
 		}
 	}
 
@@ -117,11 +125,11 @@ class AccountController {
 		long id = CurrentLogin.customerId(login);
 		AddressInput address = input.address();
 		if (address == null) {
-			customers.changeDetails(id, input.name(), null, null, null);
+			customers.changeDetails(id, input.name(), input.contactPhone(), null, null, null);
 		}
 		else {
-			customers.changeDetails(id, input.name(), address.province().displayName(), address.ward(),
-					address.street());
+			customers.changeDetails(id, input.name(), input.contactPhone(), address.province().displayName(),
+					address.ward(), address.street());
 		}
 		return Account.of(customers.get(id));
 	}

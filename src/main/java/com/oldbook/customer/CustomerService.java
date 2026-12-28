@@ -46,10 +46,11 @@ public class CustomerService {
 	 * The address is complete, or all three parts are missing.
 	 *
 	 * @param phone missing when the account was created with Google. Then it has no password either.
+	 * @param contactPhone never used to sign in, because nobody checked it
 	 * @param googleEmail can be missing although a Google account is linked
 	 */
-	record Customer(String name, String phone, String province, String ward, String street, boolean googleLinked,
-			String googleEmail) {
+	record Customer(String name, String phone, String contactPhone, String province, String ward, String street,
+			boolean googleLinked, String googleEmail) {
 
 		boolean hasPassword() {
 			return phone != null;
@@ -151,7 +152,8 @@ public class CustomerService {
 
 	Customer get(long id) {
 		return jdbc.sql("""
-				SELECT name, phone, province, ward, street, subject IS NOT NULL AS google_linked, email AS google_email
+				SELECT name, phone, contact_phone, province, ward, street, subject IS NOT NULL AS google_linked,
+				       email AS google_email
 				FROM customer LEFT JOIN external_identity ON customer_id = customer.id AND provider = 'GOOGLE'
 				WHERE customer.id = :id
 				""")
@@ -161,11 +163,15 @@ public class CustomerService {
 				.orElseThrow(CurrentLogin::signInRequired);
 	}
 
-	void changeDetails(long id, String name, String province, String ward, String street) {
+	/** Saves the contact number only for an account without a phone number to sign in with. */
+	void changeDetails(long id, String name, String contactPhone, String province, String ward, String street) {
 		jdbc.sql("""
-				UPDATE customer SET name = :name, province = :province, ward = :ward, street = :street WHERE id = :id
+				UPDATE customer SET name = :name, province = :province, ward = :ward, street = :street,
+				       contact_phone = CASE WHEN phone IS NULL THEN CAST(:contactPhone AS text) END
+				WHERE id = :id
 				""")
 				.param("name", name)
+				.param("contactPhone", contactPhone)
 				.param("province", province)
 				.param("ward", ward)
 				.param("street", street)
@@ -221,15 +227,15 @@ public class CustomerService {
 		String cleaned = text == null ? "" : text;
 		String matches = """
 				FROM customer LEFT JOIN external_identity ON customer_id = customer.id AND provider = 'GOOGLE'
-				WHERE name_search LIKE :name ESCAPE '!' OR strpos(phone, nullif(:phone, '')) > 0
+				WHERE name_search LIKE :name ESCAPE '!' OR strpos(coalesce(phone, contact_phone), nullif(:phone, '')) > 0
 				   OR strpos(lower(email), lower(:text)) > 0
 				""";
 		Map<String, Object> search = Map.of("name", Text.searchPattern(cleaned), "phone",
 				PhoneNumber.normalize(cleaned), "text", cleaned);
 		long total = jdbc.sql("SELECT count(*) " + matches).params(search).query(Long.class).single();
 		List<CustomerRow> rows = jdbc.sql("""
-				SELECT customer.id, name, phone, subject IS NOT NULL AS google_linked, email AS google_email,
-				       customer.created_at AS registered_at, disabled_at IS NOT NULL AS disabled,
+				SELECT customer.id, name, phone, contact_phone, subject IS NOT NULL AS google_linked,
+				       email AS google_email, customer.created_at AS registered_at, disabled_at IS NOT NULL AS disabled,
 				       (SELECT count(*) FROM orders WHERE orders.customer_id = customer.id) AS orders
 				""" + matches + "ORDER BY customer.created_at DESC, customer.id DESC LIMIT :size OFFSET :skipped")
 				.params(search)
@@ -243,14 +249,14 @@ public class CustomerService {
 	/** Everything the owner may see about one customer. */
 	CustomerDetails details(long id) {
 		return jdbc.sql("""
-				SELECT name, phone, subject IS NOT NULL AS google_linked, email, province, ward, street,
+				SELECT name, phone, contact_phone, subject IS NOT NULL AS google_linked, email, province, ward, street,
 				       customer.created_at AS registered_at, disabled_at IS NOT NULL AS disabled
 				FROM customer LEFT JOIN external_identity ON customer_id = customer.id AND provider = 'GOOGLE'
 				WHERE customer.id = :id
 				""")
 				.param("id", id)
 				.query((row, number) -> new CustomerDetails(id, row.getString("name"), row.getString("phone"),
-						row.getBoolean("google_linked"), row.getString("email"),
+						row.getString("contact_phone"), row.getBoolean("google_linked"), row.getString("email"),
 						row.getString("province") == null ? null
 								: new Address(row.getString("province"), row.getString("ward"), row.getString("street")),
 						row.getTimestamp("registered_at").toInstant(), row.getBoolean("disabled")))
