@@ -1,4 +1,4 @@
-package com.oldbook.order;
+package com.oldbook.mail;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Properties;
@@ -13,14 +13,14 @@ import org.springframework.stereotype.Component;
 
 /** Hands one email to the mail service. */
 @Component
-class Mailer {
+public class Mailer {
 
 	private static final int IMPLICIT_ENCRYPTION_PORT = 465;
 
 	private final JavaMailSenderImpl service = new JavaMailSenderImpl();
 	private final MailProperties mail;
 
-	Mailer(MailProperties mail) {
+	public Mailer(MailProperties mail) {
 		this.mail = mail;
 		service.setHost(mail.host());
 		service.setPort(mail.port());
@@ -43,7 +43,7 @@ class Mailer {
 	}
 
 	/** Can take up to a minute when the mail service does not answer. Do not call this inside a transaction. */
-	void send(String to, String storeName, OrderEmailText text) throws Exception {
+	public void send(String to, String storeName, EmailText text) throws Exception {
 		MimeMessage message = service.createMimeMessage();
 		MimeMessageHelper email = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
 		email.setTo(to);

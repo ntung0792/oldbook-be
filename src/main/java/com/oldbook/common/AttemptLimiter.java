@@ -18,7 +18,9 @@ public class AttemptLimiter {
 	public enum Kind {
 		OWNER_SIGN_IN(5, 15), LOOKUP(5, 15), ORDER(5, 60), REGISTRATION(5, 60), CUSTOMER_SIGN_IN(5, 15),
 		/** Failed sign-ins for one account, from any visitor. An unknown name is counted in the same way. */
-		CUSTOMER_PHONE(20, 60);
+		CUSTOMER_PHONE(20, 60),
+		/** Requests for an email to reset the password: by one visitor, and for one account. */
+		PASSWORD_RESET(5, 60), PASSWORD_RESET_ACCOUNT(3, 60);
 
 		private final int limit;
 		private final int minutes;

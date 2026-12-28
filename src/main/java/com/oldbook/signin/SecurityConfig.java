@@ -39,6 +39,7 @@ class SecurityConfig {
 						.requestMatchers(HttpMethod.POST, "/api/admin/session", "/api/admin/session/refresh").permitAll()
 						.requestMatchers(OWNER_ADDRESSES).hasRole("OWNER")
 						.requestMatchers(HttpMethod.POST, "/api/customer/account").permitAll()
+						.requestMatchers("/api/customer/password-reset").permitAll()
 						.requestMatchers("/api/customer/session", "/api/customer/session/refresh").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/customer/google").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/customer/google/session").permitAll()

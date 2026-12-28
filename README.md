@@ -119,6 +119,16 @@ and attempt limits. The rules for changing an order are in `order/Order.java`. D
 - The tests use a Google of their own, see `FakeGoogle`. To try the real one, follow the deploy guide and start the
   server with `GOOGLE_CLIENT_ID` set.
 
+## How a forgotten password is reset
+
+- `POST /api/customer/password-reset` takes a phone number, email address or nickname. The answer is always the same.
+  `PasswordResets` sends the link in the background to the address in the account, or else to Google's address.
+- The link is `STORE_URL/dat-lai-mat-khau#…`. The part after `#` is a random secret that browsers do not send to the
+  server. The database keeps only its hash. It works once, for 30 minutes, until the next request, or until the password,
+  the email address or the nickname changes.
+- An account without a password gets an email that says to use Google. A disabled account and one with a temporary
+  password get none.
+
 ## How emails about orders work
 
 - Placing an order or changing its status saves a row in `order_email` in the same transaction. A task sends the waiting

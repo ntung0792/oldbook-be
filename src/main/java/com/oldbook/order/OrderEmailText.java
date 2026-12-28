@@ -1,29 +1,30 @@
 package com.oldbook.order;
 
-import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
 import com.oldbook.catalog.BookCondition;
+import com.oldbook.mail.EmailBuilder;
+import com.oldbook.mail.EmailText;
 import com.oldbook.order.OrderEmails.Kind;
 import com.oldbook.store.BankDetails;
 import com.oldbook.store.PaymentMethod;
 import com.oldbook.store.StoreSettings;
-import org.springframework.web.util.HtmlUtils;
 
 /**
- * The Vietnamese text of an email, once for programs that show HTML and once as plain text. It never contains the
- * recipient's name, phone number or address, because a mistyped email address can belong to someone else.
+ * The Vietnamese emails about orders. They never contain the recipient's name, phone number or address, because a
+ * mistyped email address can belong to someone else.
  */
-record OrderEmailText(String subject, String html, String plain) {
+final class OrderEmailText {
 
-	private static final String TEXT = "margin:0 0 18px;";
-	private static final String SMALL = "margin:0 0 14px;font-size:14px;color:#5b6170;";
 	private static final String CELL = "padding:6px 0;vertical-align:top;";
 
+	private OrderEmailText() {
+	}
+
 	/** @param storeUrl without a slash at the end */
-	static OrderEmailText of(Kind kind, Order order, StoreSettings store, String storeUrl) {
+	static EmailText of(Kind kind, Order order, StoreSettings store, String storeUrl) {
 		String code = order.getCode();
 		// Browsers do not send the part after # to the server, so the code never appears in its logs.
 		String orderUrl = storeUrl + "/tra-cuu#" + code;
@@ -84,27 +85,15 @@ record OrderEmailText(String subject, String html, String plain) {
 		};
 	}
 
-	/** Adds every part to both versions of the text. Mail programs support only simple HTML with styles in it. */
-	private static class Builder {
-
-		private final StringBuilder html = new StringBuilder();
-		private final StringBuilder plain = new StringBuilder();
+	/** The parts that only emails about orders have. */
+	private static class Builder extends EmailBuilder<Builder> {
 
 		Builder(String storeName) {
-			html.append("<p style=\"%sfont-size:19px;font-weight:bold;color:#17327f\">%s</p>".formatted(TEXT,
-					escape(storeName)));
-			plain.append(storeName).append("\n\n");
+			super(storeName);
 		}
 
-		Builder paragraph(String text) {
-			html.append("<p style=\"%s\">%s</p>".formatted(TEXT, escape(text)));
-			plain.append(text).append("\n\n");
-			return this;
-		}
-
-		Builder small(String text) {
-			html.append("<p style=\"%s\">%s</p>".formatted(SMALL, escape(text)));
-			plain.append(text).append("\n\n");
+		@Override
+		protected Builder self() {
 			return this;
 		}
 
@@ -179,32 +168,8 @@ record OrderEmailText(String subject, String html, String plain) {
 					: this;
 		}
 
-		Builder button(String label, String url) {
-			html.append(("<p style=\"%s\"><a href=\"%s\" style=\"display:inline-block;padding:12px 20px;background:#17327f;"
-					+ "color:#ffffff;font-weight:bold;text-decoration:none;border-radius:6px\">%s</a></p>")
-					.formatted(TEXT, escape(url), label));
-			plain.append(label).append(": ").append(url).append("\n\n");
-			return this;
-		}
-
 		Builder contact(StoreSettings store) {
 			return store.phone() == null ? this : small("Cần đổi hoặc hủy đơn? Gọi tiệm: " + store.phone());
-		}
-
-		OrderEmailText build(String subject) {
-			return new OrderEmailText(subject, """
-					<!DOCTYPE html>
-					<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-					<title>%s</title></head>
-					<body style="margin:0;padding:16px;background:#f1f2f5">
-					<div style="max-width:560px;margin:0 auto;padding:26px;background:#ffffff;border-radius:8px;\
-					font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#1a1d24">%s</div>
-					</body></html>
-					""".formatted(escape(subject), html), plain.toString().strip() + "\n");
-		}
-
-		private static String escape(String text) {
-			return HtmlUtils.htmlEscape(text, StandardCharsets.UTF_8.name());
 		}
 	}
 }

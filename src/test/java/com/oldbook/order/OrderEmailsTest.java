@@ -25,6 +25,8 @@ import java.util.stream.IntStream;
 
 import com.jayway.jsonpath.JsonPath;
 import com.oldbook.IntegrationTest;
+import com.oldbook.mail.EmailText;
+import com.oldbook.mail.Mailer;
 import com.oldbook.store.MailProperties;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -378,7 +380,7 @@ class OrderEmailsTest extends OrderTestBase {
 	void sendsNothingWithoutEncryption() {
 		var encrypted = new MailProperties(MAILBOX.getHost(), MAILBOX.getMappedPort(1025), null, null, true,
 				"tiem@example.com", null, "https://books.example.com");
-		assertThatThrownBy(() -> new Mailer(encrypted).send(CUSTOMER, "Tiệm", new OrderEmailText("A", "B", "C")))
+		assertThatThrownBy(() -> new Mailer(encrypted).send(CUSTOMER, "Tiệm", new EmailText("A", "B", "C")))
 				.hasStackTraceContaining("STARTTLS is required");
 		assertThat(received()).isEmpty();
 	}

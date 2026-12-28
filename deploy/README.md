@@ -206,7 +206,9 @@ This replaces the username and the password, and signs out the owner everywhere.
 
 ## Help a customer who forgot the password
 
-The store sends no emails about passwords, so customers call. Nobody can look up a password, not even the owner.
+With [emails](#emails-about-orders) turned on, customers help themselves: "Quên mật khẩu?" sends a link to the email address
+of the account. It works once, for 30 minutes. If an account has no email address, or emails are off, the customer calls
+you. Nobody can look up a password, not even the owner.
 
 1. Ask for the phone number of the account and end the call.
 2. In the owner area, open "Khách hàng", search for the phone number and open the customer.
