@@ -252,7 +252,7 @@ class TemporaryPasswordTest {
 	/** Someone signed in with the old password at the moment the owner created the temporary one. */
 	@Test
 	void refusesASignInThatWasAlreadyRunning() throws Exception {
-		CustomerService.Checked checked = customers.checkSignIn(PHONE, PASSWORD);
+		CustomerService.Checked checked = customers.checkSignIn(customers.find(SignInName.of(PHONE)), PASSWORD);
 		create();
 		assertThatThrownBy(() -> customers.confirm(checked))
 				.isInstanceOf(ApiException.class).hasMessage("SIGN_IN_FAILED");

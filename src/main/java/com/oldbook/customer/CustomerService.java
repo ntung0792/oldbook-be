@@ -47,11 +47,12 @@ public class CustomerService {
 	 * The address is complete, or all three parts are missing.
 	 *
 	 * @param phone missing when the account was created with Google. Then it has no password either.
+	 * @param accountEmail can be used to sign in, like the nickname. Nobody checked that it belongs to the customer.
 	 * @param contactPhone never used to sign in, because nobody checked it
 	 * @param googleEmail can be missing although a Google account is linked
 	 */
-	record Customer(String name, String phone, String contactPhone, String province, String ward, String street,
-			boolean googleLinked, String googleEmail) {
+	record Customer(String name, String phone, String accountEmail, String nickname, String contactPhone,
+			String province, String ward, String street, boolean googleLinked, String googleEmail) {
 
 		boolean hasPassword() {
 			return phone != null;
@@ -73,9 +74,26 @@ public class CustomerService {
 		this.visitorId = visitorId;
 	}
 
-	/** Failed sign-ins for a phone number are counted under this value, whether or not it has an account. */
-	String attemptsFor(String phone) {
-		return visitorId.hash("customer-phone", phone);
+	/** The account that the name opens, whether or not it has a password. */
+	Optional<Long> find(SignInName name) {
+		return jdbc.sql("""
+				SELECT id FROM customer WHERE phone = :phone OR account_email = :email OR lower(nickname) = :nickname
+				""")
+				.paramSource(name)
+				.query(Long.class)
+				.optional();
+	}
+
+	/**
+	 * Failed sign-ins are counted under this value. All names of an account share one count, and a name without an
+	 * account is counted in the same way.
+	 */
+	String attemptsFor(Optional<Long> id, SignInName name) {
+		return id.map(this::attemptsFor).orElseGet(() -> visitorId.hash("customer-name", name.toString()));
+	}
+
+	private String attemptsFor(long id) {
+		return visitorId.hash("customer-id", String.valueOf(id));
 	}
 
 	/**
@@ -89,9 +107,14 @@ public class CustomerService {
 				.param("id", id).query(Long.class).optional().orElseThrow(CurrentLogin::signInRequired);
 	}
 
-	/** The address of the linked Google account, if the store can send emails to it. */
-	public Optional<String> googleEmail(long id) {
-		return Optional.ofNullable(get(id).googleEmail())
+	/** The address for emails to the customer: the one saved in the account, or else the one from Google. */
+	public Optional<String> email(long id) {
+		Customer customer = get(id);
+		return Optional.ofNullable(customer.accountEmail()).or(() -> usableGoogleEmail(customer));
+	}
+
+	private static Optional<String> usableGoogleEmail(Customer customer) {
+		return Optional.ofNullable(customer.googleEmail())
 				.filter(email -> email.length() <= EmailAddress.MAX_LENGTH && email.matches(EmailAddress.PATTERN));
 	}
 
@@ -107,28 +130,39 @@ public class CustomerService {
 				.map(Role::valueOf);
 	}
 
-	/** Creates an account and returns its id. The database makes sure that a phone number has only one. */
-	long register(String name, String phone, String password) {
+	/**
+	 * Creates an account and returns its id. The database makes sure that a phone number, an email address or a nickname
+	 * has only one.
+	 *
+	 * @param email can be missing, like the nickname
+	 */
+	long register(String name, String phone, String email, String nickname, String password) {
 		return jdbc.sql("""
-				INSERT INTO customer (name, phone, password_hash) VALUES (:name, :phone, :hash)
-				ON CONFLICT (phone) DO NOTHING RETURNING id
+				INSERT INTO customer (name, phone, account_email, nickname, password_hash)
+				VALUES (:name, :phone, :email, :nickname, :hash) ON CONFLICT DO NOTHING RETURNING id
 				""")
 				.param("name", name)
 				.param("phone", phone)
+				.param("email", email)
+				.param("nickname", nickname)
 				.param("hash", passwords.hash(password))
 				.query(Long.class)
 				.optional()
-				.orElseThrow(CustomerService::phoneTaken);
+				.orElseThrow(() -> taken(0, phone, email, nickname));
 	}
 
-	/** Fails in the same way, and takes the same time, whichever detail is wrong. */
-	Checked checkSignIn(String phone, String password) {
+	/**
+	 * Fails in the same way, and takes the same time, whichever detail is wrong.
+	 *
+	 * @param id empty when the entered name has no account
+	 */
+	Checked checkSignIn(Optional<Long> id, String password) {
 		Credentials found = jdbc.sql("""
 				SELECT id, password_hash, temporary_until IS NOT NULL AS temporary,
 				       coalesce(temporary_until <= now(), false) AS expired, disabled_at IS NOT NULL AS disabled
-				FROM customer WHERE phone = :phone
+				FROM customer WHERE id = :id
 				""")
-				.param("phone", phone)
+				.param("id", id.orElse(0L))
 				.query(Credentials.class)
 				.optional()
 				.orElse(new Credentials(0, null, false, false, false));
@@ -159,8 +193,8 @@ public class CustomerService {
 
 	Customer get(long id) {
 		return jdbc.sql("""
-				SELECT name, phone, contact_phone, province, ward, street, subject IS NOT NULL AS google_linked,
-				       email AS google_email
+				SELECT name, phone, account_email, nickname, contact_phone, province, ward, street,
+				       subject IS NOT NULL AS google_linked, email AS google_email
 				FROM customer LEFT JOIN external_identity ON customer_id = customer.id AND provider = 'GOOGLE'
 				WHERE customer.id = :id
 				""")
@@ -192,12 +226,76 @@ public class CustomerService {
 			jdbc.sql("UPDATE customer SET phone = :phone WHERE id = :id").param("phone", phone).param("id", id).update();
 		}
 		catch (DuplicateKeyException e) {
-			throw phoneTaken();
+			throw taken(id, phone, null, null);
 		}
 	}
 
-	private static ApiException phoneTaken() {
-		return ApiException.invalid("phone", "PHONE_TAKEN");
+	/** Changes the other names used to sign in. A missing one is removed. */
+	void changeNames(long id, String email, String nickname) {
+		try {
+			jdbc.sql("UPDATE customer SET account_email = :email, nickname = :nickname WHERE id = :id")
+					.param("email", email)
+					.param("nickname", nickname)
+					.param("id", id)
+					.update();
+		}
+		catch (DuplicateKeyException e) {
+			throw taken(id, null, email, nickname);
+		}
+	}
+
+	/**
+	 * Adds a phone number and a password to an account that was created with Google. Both ways then open it.
+	 *
+	 * @param subject the Google account that just confirmed this. It must still be linked.
+	 */
+	void createPassword(long id, String subject, String phone, String password) {
+		int changed;
+		try {
+			changed = jdbc.sql("""
+					UPDATE customer SET phone = :phone, password_hash = :hash, contact_phone = NULL
+					WHERE id = :id AND password_hash IS NULL AND disabled_at IS NULL AND EXISTS (
+					    SELECT 1 FROM external_identity
+					    WHERE provider = 'GOOGLE' AND subject = :subject AND customer_id = customer.id)
+					""")
+					.param("phone", phone)
+					.param("hash", passwords.hash(password))
+					.param("id", id)
+					.param("subject", subject)
+					.update();
+		}
+		catch (DuplicateKeyException e) {
+			throw taken(id, phone, null, null);
+		}
+		if (changed == 0) {
+			throw CurrentLogin.signInRequired();
+		}
+	}
+
+	/** Lets the customer sign in with Google's email address and the password. An address in the account stays. */
+	void useGoogleEmail(long id) {
+		usableGoogleEmail(get(id)).ifPresent(email -> {
+			try {
+				jdbc.sql("UPDATE customer SET account_email = lower(:email) WHERE id = :id AND account_email IS NULL")
+						.param("email", email)
+						.param("id", id)
+						.update();
+			}
+			catch (DuplicateKeyException e) {
+				// Another account uses the address already. This one keeps its other names.
+			}
+		});
+	}
+
+	/** Says which of the values belongs to another account. */
+	private ApiException taken(long id, String phone, String email, String nickname) {
+		if (phone != null && find(new SignInName(phone, "", "")).filter(other -> other != id).isPresent()) {
+			return ApiException.invalid("phone", "PHONE_TAKEN");
+		}
+		if (email != null && find(new SignInName("", email, "")).filter(other -> other != id).isPresent()) {
+			return ApiException.invalid("email", "EMAIL_TAKEN");
+		}
+		return ApiException.invalid("nickname", "NICKNAME_TAKEN");
 	}
 
 	/** Also refuses when the account has no password. Returns the hash it compared. */
@@ -211,10 +309,15 @@ public class CustomerService {
 		return hash;
 	}
 
+	private void checkNewPassword(long id, String newPassword) {
+		Customer customer = get(id);
+		PasswordRules.check("newPassword", newPassword, customer.phone(), customer.accountEmail(), customer.nickname());
+	}
+
 	/** Changes the password and signs the customer out everywhere. */
 	@Transactional
 	void changePassword(long id, String newPassword) {
-		PasswordRules.check("newPassword", newPassword, get(id).phone());
+		checkNewPassword(id, newPassword);
 		// The owner may have disabled the account or created a temporary password since the current one was checked.
 		int changed = jdbc.sql("""
 				UPDATE customer SET password_hash = :hash
@@ -235,14 +338,16 @@ public class CustomerService {
 		String matches = """
 				FROM customer LEFT JOIN external_identity ON customer_id = customer.id AND provider = 'GOOGLE'
 				WHERE name_search LIKE :name ESCAPE '!' OR strpos(coalesce(phone, contact_phone), nullif(:phone, '')) > 0
-				   OR strpos(lower(email), lower(:text)) > 0
+				   OR strpos(lower(email), lower(:text)) > 0 OR strpos(account_email, lower(:text)) > 0
+				   OR strpos(lower(nickname), lower(:text)) > 0
 				""";
 		Map<String, Object> search = Map.of("name", Text.searchPattern(cleaned), "phone",
 				PhoneNumber.normalize(cleaned), "text", cleaned);
 		long total = jdbc.sql("SELECT count(*) " + matches).params(search).query(Long.class).single();
 		List<CustomerRow> rows = jdbc.sql("""
-				SELECT customer.id, name, phone, contact_phone, subject IS NOT NULL AS google_linked,
-				       email AS google_email, customer.created_at AS registered_at, disabled_at IS NOT NULL AS disabled,
+				SELECT customer.id, name, phone, account_email AS email, nickname, contact_phone,
+				       subject IS NOT NULL AS google_linked, email AS google_email,
+				       customer.created_at AS registered_at, disabled_at IS NOT NULL AS disabled,
 				       (SELECT count(*) FROM orders WHERE orders.customer_id = customer.id) AS orders
 				""" + matches + "ORDER BY customer.created_at DESC, customer.id DESC LIMIT :size OFFSET :skipped")
 				.params(search)
@@ -256,14 +361,16 @@ public class CustomerService {
 	/** Everything the owner may see about one customer. */
 	CustomerDetails details(long id) {
 		return jdbc.sql("""
-				SELECT name, phone, contact_phone, subject IS NOT NULL AS google_linked, email, province, ward, street,
-				       customer.created_at AS registered_at, disabled_at IS NOT NULL AS disabled
+				SELECT name, phone, account_email, nickname, contact_phone, subject IS NOT NULL AS google_linked,
+				       email AS google_email, province, ward, street, customer.created_at AS registered_at,
+				       disabled_at IS NOT NULL AS disabled
 				FROM customer LEFT JOIN external_identity ON customer_id = customer.id AND provider = 'GOOGLE'
 				WHERE customer.id = :id
 				""")
 				.param("id", id)
 				.query((row, number) -> new CustomerDetails(id, row.getString("name"), row.getString("phone"),
-						row.getString("contact_phone"), row.getBoolean("google_linked"), row.getString("email"),
+						row.getString("account_email"), row.getString("nickname"), row.getString("contact_phone"),
+						row.getBoolean("google_linked"), row.getString("google_email"),
 						row.getString("province") == null ? null
 								: new Address(row.getString("province"), row.getString("ward"), row.getString("street")),
 						row.getTimestamp("registered_at").toInstant(), row.getBoolean("disabled")))
@@ -313,21 +420,19 @@ public class CustomerService {
 	 */
 	@Transactional
 	NewTemporaryPassword createTemporaryPassword(long id) {
-		record Changed(String phone, Instant temporaryUntil) {
-		}
 		String password = TemporaryPassword.create();
-		Changed customer = jdbc.sql("""
+		Instant validUntil = jdbc.sql("""
 				UPDATE customer SET password_hash = :hash, temporary_until = now() + interval '24 hours'
-				WHERE id = :id AND phone IS NOT NULL RETURNING phone, temporary_until
+				WHERE id = :id AND phone IS NOT NULL RETURNING temporary_until
 				""")
 				.param("hash", passwords.hash(TemporaryPassword.normalize(password)))
 				.param("id", id)
-				.query(Changed.class)
+				.query((row, number) -> row.getTimestamp("temporary_until").toInstant())
 				.optional()
 				.orElseThrow(ApiException::notFound);
 		logins.endAll(Person.customer(id));
-		limiter.clear(Kind.CUSTOMER_PHONE, attemptsFor(customer.phone()));
-		return new NewTemporaryPassword(password, customer.temporaryUntil());
+		limiter.clear(Kind.CUSTOMER_PHONE, attemptsFor(id));
+		return new NewTemporaryPassword(password, validUntil);
 	}
 
 	/** Opens the account again with a password that only the customer knows. Signs the customer out everywhere. */
@@ -342,7 +447,7 @@ public class CustomerService {
 				.query(String.class)
 				.optional()
 				.orElseThrow(CurrentLogin::signInRequired);
-		PasswordRules.check("newPassword", newPassword, get(id).phone());
+		checkNewPassword(id, newPassword);
 		if (passwords.matches(TemporaryPassword.normalize(newPassword), temporaryHash)) {
 			// The owner has seen the temporary password.
 			throw ApiException.invalid("newPassword", "TOO_COMMON");

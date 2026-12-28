@@ -360,6 +360,74 @@ class GoogleSignInTest {
 		assertThat(count("customer")).isEqualTo(2);
 	}
 
+	/** Afterwards both ways open the same account, and the customer can also leave Google. */
+	@Test
+	void addsAPhoneNumberAndAPasswordToAGoogleAccount() throws Exception {
+		MockHttpServletResponse google = signIn(token("111")).andReturn().getResponse();
+		Cookie customer = google.getCookie("customer-access");
+		send(put("/api/customer/account"), "{\"name\":\"Mẫu\",\"contactPhone\":\"0900000789\"}", customer);
+		browser = openButton();
+		createPassword(customer, PHONE, PASSWORD, token("111")).andExpect(status().isNoContent());
+
+		account(google).andExpect(jsonPath("$.phone").value(PHONE)).andExpect(jsonPath("$.contactPhone").isEmpty())
+				.andExpect(jsonPath("$.email").value("111@example.com"))
+				.andExpect(jsonPath("$.google.email").value("111@example.com"));
+		for (String name : List.of(PHONE, "111@example.com")) {
+			send(post("/api/customer/session"), "{\"login\":\"%s\",\"password\":\"%s\"}".formatted(name, PASSWORD))
+					.andExpect(status().isOk());
+		}
+		browser = openButton();
+		signIn(token("111")).andExpect(status().isOk());
+		assertThat(count("customer")).isEqualTo(1);
+
+		browser = openButton();
+		createPassword(customer, "0900000456", "another password", token("111")).andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("PASSWORD_EXISTS"));
+		unlink(customer, PASSWORD).andExpect(status().isNoContent());
+	}
+
+	@Test
+	void addsAPasswordOnlyWithTheSameGoogleAccountAndAFreePhoneNumber() throws Exception {
+		register();
+		Cookie customer = signIn(token("111")).andReturn().getResponse().getCookie("customer-access");
+		browser = openButton();
+		signIn(token("222")).andExpect(status().isOk());
+		browser = openButton();
+		expectRefused(createPassword(customer, "0900000456", PASSWORD, "not a token"));
+		createPassword(customer, "0900000456", PASSWORD, token("222")).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields[0].code").value("OTHER_ACCOUNT"));
+		createPassword(customer, "0900000456", "12345678", token("111")).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields[0].field").value("newPassword"));
+		createPassword(customer, "123", PASSWORD, token("111")).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields[0].field").value("phone"));
+		createPassword(customer, PHONE, PASSWORD, token("111")).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields[0].code").value("PHONE_TAKEN"));
+		assertThat(jdbc.sql("SELECT count(*) FROM customer WHERE password_hash IS NOT NULL").query(Integer.class)
+				.single()).isEqualTo(1);
+		// Google's confirmation still counts, so only the number has to be entered again.
+		createPassword(customer, "0900000456", PASSWORD, token("111")).andExpect(status().isNoContent());
+	}
+
+	@Test
+	void keepsAnEmailAddressWithTheAccountThatHasItAlready() throws Exception {
+		send(post("/api/customer/account"), """
+				{"name":"Khác","phone":"0900000456","email":"111@example.com","password":"sách cũ hay"}""")
+				.andExpect(status().isCreated());
+		MockHttpServletResponse google = signIn(token("111")).andReturn().getResponse();
+		assertThat(count("customer")).isEqualTo(2);
+		browser = openButton();
+		createPassword(google.getCookie("customer-access"), PHONE, PASSWORD, token("111"))
+				.andExpect(status().isNoContent());
+		account(google).andExpect(jsonPath("$.phone").value(PHONE)).andExpect(jsonPath("$.email").isEmpty());
+	}
+
+	@Test
+	void addsGooglesEmailAddressWhenLinking() throws Exception {
+		Cookie customer = register();
+		link(customer, PASSWORD, token("111")).andExpect(status().isNoContent());
+		send(get("/api/customer/account"), "", customer).andExpect(jsonPath("$.email").value("111@example.com"));
+	}
+
 	@Test
 	void cannotUnlinkTheOnlyWayToSignIn() throws Exception {
 		MockHttpServletResponse google = signIn(token("111")).andReturn().getResponse();
@@ -466,6 +534,12 @@ class GoogleSignInTest {
 		return send(post("/api/customer/account"),
 				"{\"name\":\"Mẫu\",\"phone\":\"%s\",\"password\":\"%s\"}".formatted(PHONE, PASSWORD))
 				.andExpect(status().isCreated()).andReturn().getResponse().getCookie("customer-access");
+	}
+
+	private ResultActions createPassword(Cookie customer, String phone, String password, String token)
+			throws Exception {
+		return send(post("/api/customer/password"), "{\"phone\":\"%s\",\"newPassword\":\"%s\",\"credential\":\"%s\"}"
+				.formatted(phone, password, token), customer, browser.cookie());
 	}
 
 	private ResultActions link(Cookie customer, String password, String token) throws Exception {

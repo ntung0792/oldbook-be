@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/admin/customers")
 class OwnerCustomerController {
 
-	/** @param q part of a name, phone number or Google email address. Missing finds everyone. */
+	/** @param q part of a name, nickname, phone number or email address. Missing finds everyone. */
 	record CustomerFilter(@Size(max = 100) String q, @NotNull @Min(1) @Max(100_000) Integer page) {
 
 		CustomerFilter {
@@ -43,21 +43,23 @@ class OwnerCustomerController {
 
 	/**
 	 * @param phone missing when the account was created with Google
+	 * @param email saved by the customer and used to sign in, like the nickname. Nobody checked it.
 	 * @param contactPhone only for an account without the other number. Nobody checked that it belongs to the customer.
 	 * @param googleEmail can be missing although a Google account is linked
 	 * @param orders how many orders were placed with the account
 	 */
-	record CustomerRow(@NotNull Long id, @NotNull String name, String phone, String contactPhone,
-			@NotNull Boolean googleLinked, String googleEmail, @NotNull Instant registeredAt, @NotNull Integer orders,
-			@NotNull Boolean disabled) {
+	record CustomerRow(@NotNull Long id, @NotNull String name, String phone, String email, String nickname,
+			String contactPhone, @NotNull Boolean googleLinked, String googleEmail, @NotNull Instant registeredAt,
+			@NotNull Integer orders, @NotNull Boolean disabled) {
 	}
 
 	/**
-	 * @param contactPhone see CustomerRow
+	 * @param email see CustomerRow, also for the contact number
 	 * @param address missing when the customer has not saved one
 	 */
-	record CustomerDetails(@NotNull Long id, @NotNull String name, String phone, String contactPhone,
-			@NotNull Boolean googleLinked, String googleEmail, Address address, @NotNull Instant registeredAt, @NotNull Boolean disabled) {
+	record CustomerDetails(@NotNull Long id, @NotNull String name, String phone, String email, String nickname,
+			String contactPhone, @NotNull Boolean googleLinked, String googleEmail, Address address,
+			@NotNull Instant registeredAt, @NotNull Boolean disabled) {
 	}
 
 	/** One of the two. The phone number counts when both are given. */

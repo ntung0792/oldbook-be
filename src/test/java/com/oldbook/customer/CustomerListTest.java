@@ -97,6 +97,19 @@ class CustomerListTest {
 	}
 
 	@Test
+	void showsAndFindsTheOtherNamesOfAnAccount() throws Exception {
+		jdbc.sql("UPDATE customer SET account_email = 'saved@example.org', nickname = 'Mot.Sach' WHERE id = :id")
+				.param("id", first).update();
+		for (String text : List.of("SAVED@", "mot.s")) {
+			list(text).andExpect(jsonPath("$.customers[*].id").value(contains((int) first)))
+					.andExpect(jsonPath("$.customers[0].email").value("saved@example.org"))
+					.andExpect(jsonPath("$.customers[0].nickname").value("Mot.Sach"));
+		}
+		open(first).andExpect(jsonPath("$.email").value("saved@example.org"))
+				.andExpect(jsonPath("$.nickname").value("Mot.Sach")).andExpect(jsonPath("$.googleEmail").isEmpty());
+	}
+
+	@Test
 	void showsAndFindsTheContactNumberOfAGoogleAccount() throws Exception {
 		jdbc.sql("UPDATE customer SET contact_phone = '0900000789' WHERE id = :id").param("id", second).update();
 		list("0900 000 789").andExpect(jsonPath("$.customers[*].id").value(contains((int) second)))

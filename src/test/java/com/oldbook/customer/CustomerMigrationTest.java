@@ -39,6 +39,30 @@ class CustomerMigrationTest {
 		checkNewRules(jdbc);
 	}
 
+	@Test
+	void letsCustomersWithAPasswordAndGoogleSignInWithTheirAddress() {
+		var database = new DriverManagerDataSource(POSTGRES.getJdbcUrl() + "&currentSchema=names",
+				POSTGRES.getUsername(), POSTGRES.getPassword());
+		JdbcClient jdbc = JdbcClient.create(database);
+		Flyway.configure().dataSource(database).schemas("names").target("20261228220000").load().migrate();
+		jdbc.sql("""
+				INSERT INTO customer (name, phone, password_hash)
+				VALUES ('both', '1', 'h'), ('same 1', '2', 'h'), ('same 2', '3', 'h'), ('odd', '4', 'h'),
+				    ('google', NULL, NULL), ('phone', '5', 'h')
+				""").update();
+		jdbc.sql("""
+				INSERT INTO external_identity (provider, subject, customer_id, email)
+				SELECT 'GOOGLE', name, id, CASE name WHEN 'both' THEN 'Both@example.com' WHEN 'odd' THEN 'a,b@example.com'
+				    WHEN 'google' THEN 'both@example.com' ELSE 'same@example.com' END
+				FROM customer WHERE name <> 'phone'
+				""").update();
+
+		Flyway.configure().dataSource(database).schemas("names").load().migrate();
+
+		assertThat(jdbc.sql("SELECT name || ' ' || account_email FROM customer WHERE account_email IS NOT NULL")
+				.query(String.class).list()).containsExactly("both both@example.com");
+	}
+
 	/** One order in each status. */
 	private static void addOrders(JdbcClient jdbc) {
 		jdbc.sql("INSERT INTO category (name) VALUES ('Văn học')").update();

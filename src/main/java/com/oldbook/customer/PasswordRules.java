@@ -1,5 +1,6 @@
 package com.oldbook.customer;
 
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Set;
 
@@ -26,13 +27,15 @@ final class PasswordRules {
 	private PasswordRules() {
 	}
 
-	static void check(String field, String password, String phone) {
+	/** @param names what opens the account. Some can be missing. */
+	static void check(String field, String password, String... names) {
 		if (!Passwords.hasLength(password, 8)) {
 			throw ApiException.invalid(field, "LENGTH");
 		}
 		boolean oneCharacter = password.chars().distinct().count() == 1;
 		if (oneCharacter || COMMON.contains(password.toLowerCase(Locale.ROOT))
-				|| PhoneNumber.normalize(password).equals(phone)) {
+				|| Arrays.stream(names).anyMatch(name -> password.equalsIgnoreCase(name)
+						|| PhoneNumber.normalize(password).equals(name))) {
 			throw ApiException.invalid(field, "TOO_COMMON");
 		}
 	}
