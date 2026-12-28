@@ -120,6 +120,8 @@ and attempt limits. The rules for changing an order are in `order/Order.java`. D
 - Placing an order or changing its status saves a row in `order_email` in the same transaction. A task sends the waiting
   rows every 5 seconds (`OrderEmailSender`), so nobody waits for the mail service and a restart loses nothing.
 - The row has no address and no text. Both come from the order when the email is sent, so a corrected address counts.
+- An order for an account without an email address gets the address of the linked Google account. An empty address
+  means that the customer wants no emails.
 - After a failure it tries again with growing pauses, for up to 24 hours.
 - An empty `MAIL_HOST` turns emails off. This is the default, also for development.
 - The tests send to a mailbox in a container (Mailpit). No test sends a real email.
