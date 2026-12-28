@@ -81,7 +81,7 @@ class OrderService {
 				.map(item -> OrderItem.of(locked.get(item.bookId()), item.quantity()))
 				.toList();
 		input.items().forEach(item -> locked.get(item.bookId()).reserve(item.quantity()));
-		return orders.save(new Order(OrderCode.create(settings.mode()), input, items, browserHash, customerId));
+		return orders.save(new Order(OrderCode.create(), input, items, browserHash, customerId));
 	}
 
 	/** An order, but only for the browser that placed it. */

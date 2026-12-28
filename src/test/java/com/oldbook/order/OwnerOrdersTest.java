@@ -277,7 +277,7 @@ class OwnerOrdersTest extends OrderTestBase {
 				.andExpect(jsonPath("$.ward").value("Phường Bến Thành"))
 				.andExpect(jsonPath("$.street").value("12 Đường Mẫu"))
 				.andExpect(jsonPath("$.deliveryNote").value("Gọi trước"));
-		send("GET", "/DEMO-AAAAAAAA", null).andExpect(status().isNotFound());
+		send("GET", "/AAAAAAAA", null).andExpect(status().isNotFound());
 	}
 
 	@Test
@@ -313,7 +313,7 @@ class OwnerOrdersTest extends OrderTestBase {
 		jdbc.sql("""
 				INSERT INTO orders (code, status, payment_status, payment_method, recipient_name, phone, province, ward,
 				    street, delivery_fee, total, idempotency_key, browser_hash, created_at)
-				SELECT 'DEMO-' || n, status, payment_status, payment_method, recipient_name, phone, province, ward,
+				SELECT 'TEST-' || n, status, payment_status, payment_method, recipient_name, phone, province, ward,
 				    street, delivery_fee, total, gen_random_uuid(), browser_hash, created_at
 				FROM orders, generate_series(1, 20) n
 				""").update();

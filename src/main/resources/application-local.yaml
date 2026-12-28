@@ -5,9 +5,6 @@ spring:
     username: oldbook
     password: local-only
 
-store:
-  mode: ${STORE_MODE:demo}
-
 visitor:
   key: local-only-key-for-development-use
 

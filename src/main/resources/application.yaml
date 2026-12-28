@@ -26,9 +26,6 @@ spring:
       max-file-size: 10MB
       max-request-size: 11MB
 
-store:
-  mode: ${STORE_MODE:}
-
 visitor:
   key: ${VISITOR_KEY:}
 

@@ -247,7 +247,7 @@ class CustomerAccountTest {
 		expectBlocked(signIn(PHONE, PASSWORD));
 		signInAsOwner().andExpect(status().isOk());
 		mvc.perform(post("/api/orders/lookup").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-				.content("{\"code\":\"DEMO-ABCDEFGH\",\"phone\":\"" + PHONE + "\"}"))
+				.content("{\"code\":\"ABCDEFGH\",\"phone\":\"" + PHONE + "\"}"))
 				.andExpect(status().isNotFound());
 	}
 

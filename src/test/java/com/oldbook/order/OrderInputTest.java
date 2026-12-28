@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.oldbook.common.PhoneNumber;
 import com.oldbook.common.Province;
-import com.oldbook.store.StoreMode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -29,8 +28,7 @@ class OrderInputTest {
 	void createsCodesWithoutCharactersThatLookAlike() {
 		String characters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 		assertThat(characters).hasSize(31).doesNotContain("0", "O", "1", "I", "L");
-		assertThat(OrderCode.create(StoreMode.DEMO)).matches("DEMO-[" + characters + "]{8}");
-		assertThat(OrderCode.create(StoreMode.REAL)).matches("[" + characters + "]{8}");
+		assertThat(OrderCode.create()).matches("[" + characters + "]{8}");
 	}
 
 	@ParameterizedTest

@@ -10,11 +10,11 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 
-/** Runs the whole server in demo mode against a real PostgreSQL. */
+/** Runs the whole server against a real PostgreSQL. */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-		properties = { "STORE_MODE=demo", "VISITOR_KEY=test-key-test-key-test-key-test-key",
+		properties = { "VISITOR_KEY=test-key-test-key-test-key-test-key",
 				"TOKEN_KEY=" + IntegrationTest.TOKEN_KEY, "PHOTO_DIR=target/test-photos" })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)

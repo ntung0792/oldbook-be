@@ -8,6 +8,7 @@ import java.util.List;
 
 import com.oldbook.OldBookApplication;
 import com.oldbook.TestcontainersConfiguration;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -15,12 +16,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @Testcontainers
-class StoreModeStartupTest {
+class StartupTest {
 
 	@Container
 	static PostgreSQLContainer postgres = new PostgreSQLContainer(TestcontainersConfiguration.POSTGRES_IMAGE);
@@ -36,39 +38,33 @@ class StoreModeStartupTest {
 		databaseUrl = "jdbc:postgresql://%s:%d/%s".formatted(postgres.getHost(), postgres.getMappedPort(5432), name);
 	}
 
-	@ParameterizedTest
-	@ValueSource(strings = { "demo", "real" })
-	void startsAgainInTheSameMode(String mode) {
-		start(mode).close();
-		try (var context = start(mode)) {
-			assertThat(context.getBean(StoreProperties.class).mode()).isEqualTo(StoreMode.valueOf(mode.toUpperCase()));
-		}
-	}
-
-	@ParameterizedTest
-	@ValueSource(strings = { "", "production" })
-	void refusesAMissingOrInvalidMode(String mode) {
-		assertThatThrownBy(() -> start(mode).close()).hasStackTraceContaining("Failed to bind properties under 'store");
-	}
-
 	/** Anyone could guess a short key and sign in as the owner. */
 	@ParameterizedTest
 	@ValueSource(strings = { "", "too short" })
 	void refusesAMissingOrShortTokenKey(String key) {
-		assertThatThrownBy(() -> start("demo", key).close())
+		assertThatThrownBy(() -> start(key).close())
 				.hasStackTraceContaining("TOKEN_KEY must be a random secret of at least 32 characters");
 	}
 
-	@Test
-	void refusesAModeThatDiffersFromTheSavedOne() {
-		start("demo").close();
-		assertThatThrownBy(() -> start("real").close())
-				.hasStackTraceContaining("STORE_MODE is REAL but this database was installed as DEMO");
+	/** Until this version, every store was installed in one of two modes. Both become the same kind of store. */
+	@ParameterizedTest
+	@ValueSource(strings = { "DEMO", "REAL" })
+	void keepsTheSettingsOfAnOlderStore(String mode) {
+		var database = new DriverManagerDataSource(databaseUrl, postgres.getUsername(), postgres.getPassword());
+		Flyway.configure().dataSource(database).target("20261228110000").load().migrate();
+		JdbcClient.create(database).sql("""
+				INSERT INTO store_setting (id, mode, name, phone, delivery_fee) VALUES (1, :mode, 'Tiệm A', '0900000000', 25000)
+				""").param("mode", mode).update();
+
+		try (var context = start()) {
+			assertThat(context.getBean(StoreService.class).settings())
+					.isEqualTo(new StoreSettings("Tiệm A", "0900000000", null, 25000, BankDetails.EMPTY));
+		}
 	}
 
 	@Test
-	void startsANewRealStoreWithoutAnyContent() {
-		try (var context = start("real")) {
+	void startsANewStoreWithoutAnyContent() {
+		try (var context = start()) {
 			JdbcClient jdbc = context.getBean(JdbcClient.class);
 			for (String table : List.of("book", "category", "book_photo", "orders", "owner")) {
 				assertThat(jdbc.sql("SELECT count(*) FROM " + table).query(Integer.class).single()).as(table).isZero();
@@ -81,13 +77,12 @@ class StoreModeStartupTest {
 		}
 	}
 
-	private ConfigurableApplicationContext start(String mode) {
-		return start(mode, "test-token-key-test-token-key-test");
+	private ConfigurableApplicationContext start() {
+		return start("test-token-key-test-token-key-test");
 	}
 
-	private ConfigurableApplicationContext start(String mode, String tokenKey) {
+	private ConfigurableApplicationContext start(String tokenKey) {
 		return SpringApplication.run(OldBookApplication.class,
-				"--STORE_MODE=" + mode,
 				"--VISITOR_KEY=test-key-test-key-test-key-test-key",
 				"--TOKEN_KEY=" + tokenKey,
 				"--PHOTO_DIR=target/test-photos",
