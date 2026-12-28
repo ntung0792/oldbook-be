@@ -216,10 +216,11 @@ The store sends no emails about passwords, so customers call. Nobody can look up
    out the hyphens.
 5. The customer signs in with it and chooses a new password. Until then, the account stays closed, also for Google.
 
-Customers who signed up with Google have no password and no phone number in the account. They get help from Google.
+Customers who signed up with Google have no password, unless they created one in the account. Without one, they get help
+from Google. An email address or a nickname is no proof, because customers enter them without a check.
 
 The temporary password works for 24 hours. If it is lost or too old, create another one, which replaces it. Creating one
-signs the customer out everywhere and ends the pause after too many failed attempts for that phone number.
+signs the customer out everywhere and ends the pause after too many failed attempts for that account.
 
 ## When a customer deletes the account
 

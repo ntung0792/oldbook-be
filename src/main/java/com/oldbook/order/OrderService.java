@@ -91,13 +91,13 @@ class OrderService {
 
 	/**
 	 * What the customer entered comes first, also when that is nothing. A page that did not ask, for example because it
-	 * was open before emails were turned on, must not cost a customer with a Google account the emails.
+	 * was open before emails were turned on, must not cost a customer whose address is known the emails.
 	 */
 	private String emailFor(OrderInput input, Long customerId) {
 		if (input.email() != null) {
 			return input.email().isEmpty() ? null : input.email();
 		}
-		return customerId != null && emails.areOn() ? customers.googleEmail(customerId).orElse(null) : null;
+		return customerId != null && emails.areOn() ? customers.email(customerId).orElse(null) : null;
 	}
 
 	/** An order, but only for the browser that placed it. */

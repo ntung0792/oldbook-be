@@ -1,9 +1,12 @@
 package com.oldbook.customer;
 
+import java.util.Optional;
 import java.util.function.Supplier;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.oldbook.common.AttemptLimiter;
 import com.oldbook.common.AttemptLimiter.Kind;
+import com.oldbook.common.EmailAddress;
 import com.oldbook.common.PhoneNumber;
 import com.oldbook.common.Text;
 import com.oldbook.common.VisitorId;
@@ -34,24 +37,32 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/customer")
 class CustomerController {
 
+	/** @param email can be missing, like the nickname. Both can be used to sign in. */
 	record Registration(
 			@NotNull @Size(min = 2, max = 100) String name,
 			@NotNull @Pattern(regexp = PhoneNumber.PATTERN) String phone,
+			@Size(max = EmailAddress.MAX_LENGTH) @Pattern(regexp = EmailAddress.PATTERN) String email,
+			@Size(min = 3, max = 30) @Pattern(regexp = SignInName.NICKNAME_PATTERN) String nickname,
 			@NotBlank String password) {
 
 		Registration {
 			name = Text.clean(name);
 			phone = Text.clean(phone);
 			phone = phone == null ? null : PhoneNumber.normalize(phone);
+			email = SignInName.cleanEmail(email);
+			nickname = Text.clean(nickname);
 		}
 	}
 
-	/** Any phone number is accepted here. A wrong one only fails to sign in. */
-	record CustomerSignIn(@NotNull @Size(max = 100) String phone, @NotBlank @Size(max = 200) String password) {
+	/**
+	 * @param login the phone number, email address or nickname. Anything is accepted here, and only fails to sign in.
+	 *        The website before nicknames calls it "phone".
+	 */
+	record CustomerSignIn(@NotNull @Size(max = EmailAddress.MAX_LENGTH) @JsonAlias("phone") String login,
+			@NotBlank @Size(max = 200) String password) {
 
 		CustomerSignIn {
-			phone = Text.clean(phone);
-			phone = phone == null ? null : PhoneNumber.normalize(phone);
+			login = Text.clean(login);
 		}
 	}
 
@@ -75,19 +86,22 @@ class CustomerController {
 	@ResponseStatus(HttpStatus.CREATED)
 	CustomerSession register(@Valid @RequestBody Registration input, HttpServletRequest request,
 			HttpServletResponse response) {
-		PasswordRules.check("password", input.password(), input.phone());
+		PasswordRules.check("password", input.password(), input.phone(), input.email(), input.nickname());
 		limiter.count(Kind.REGISTRATION, visitorId.of(request.getRemoteAddr()));
-		long id = customers.register(input.name(), input.phone(), input.password());
+		long id = customers.register(input.name(), input.phone(), input.email(), input.nickname(),
+				input.password());
 		return start(id, () -> Role.CUSTOMER, response);
 	}
 
 	@PostMapping("/session")
 	CustomerSession signIn(@Valid @RequestBody CustomerSignIn input, HttpServletRequest request,
 			HttpServletResponse response) {
-		// The visitor comes first. A blocked visitor must not use up the attempts for a phone number.
+		SignInName name = SignInName.of(input.login());
+		Optional<Long> id = customers.find(name);
+		// The visitor comes first. A blocked visitor must not use up the attempts for an account.
 		Checked customer = limiter.run(Kind.CUSTOMER_SIGN_IN, visitorId.of(request.getRemoteAddr()),
-				() -> limiter.run(Kind.CUSTOMER_PHONE, customers.attemptsFor(input.phone()),
-						() -> customers.checkSignIn(input.phone(), input.password())));
+				() -> limiter.run(Kind.CUSTOMER_PHONE, customers.attemptsFor(id, name),
+						() -> customers.checkSignIn(id, input.password())));
 		return start(customer.id(), () -> customers.confirm(customer), response);
 	}
 

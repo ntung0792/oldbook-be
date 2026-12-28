@@ -17,7 +17,7 @@ public class AttemptLimiter {
 	/** What is counted. Each kind has its own count, so failures of one kind never block another. */
 	public enum Kind {
 		OWNER_SIGN_IN(5, 15), LOOKUP(5, 15), ORDER(5, 60), REGISTRATION(5, 60), CUSTOMER_SIGN_IN(5, 15),
-		/** Failed sign-ins for one phone number, from any visitor. */
+		/** Failed sign-ins for one account, from any visitor. An unknown name is counted in the same way. */
 		CUSTOMER_PHONE(20, 60);
 
 		private final int limit;

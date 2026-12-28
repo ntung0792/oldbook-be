@@ -3,6 +3,7 @@ package com.oldbook.customer;
 import com.oldbook.common.ApiException;
 import com.oldbook.common.AttemptLimiter;
 import com.oldbook.common.AttemptLimiter.Kind;
+import com.oldbook.common.EmailAddress;
 import com.oldbook.common.PhoneNumber;
 import com.oldbook.common.Province;
 import com.oldbook.common.Text;
@@ -37,14 +38,17 @@ class AccountController {
 
 	/**
 	 * @param phone used to sign in. Missing when the account was created with Google. Then it has no password either.
+	 * @param email can be used to sign in, like the nickname
 	 * @param contactPhone only for an account without the other number, and only when the customer saved one
 	 * @param address missing when the customer has not saved one
 	 * @param google missing when no Google account is linked
 	 */
-	record Account(@NotNull String name, String phone, String contactPhone, Address address, GoogleLink google) {
+	record Account(@NotNull String name, String phone, String email, String nickname, String contactPhone,
+			Address address, GoogleLink google) {
 
 		static Account of(Customer customer) {
-			return new Account(customer.name(), customer.phone(), customer.contactPhone(),
+			return new Account(customer.name(), customer.phone(), customer.accountEmail(), customer.nickname(),
+					customer.contactPhone(),
 					customer.province() == null ? null
 							: new Address(customer.province(), customer.ward(), customer.street()),
 					customer.googleLinked() ? new GoogleLink(customer.googleEmail()) : null);
@@ -85,6 +89,27 @@ class AccountController {
 			@NotBlank @Size(max = 200) String currentPassword) {
 
 		PhoneChange {
+			phone = Text.clean(phone);
+			phone = phone == null ? null : PhoneNumber.normalize(phone);
+		}
+	}
+
+	/** @param email missing to remove it, like the nickname */
+	record NamesChange(@Size(max = EmailAddress.MAX_LENGTH) @Pattern(regexp = EmailAddress.PATTERN) String email,
+			@Size(min = 3, max = 30) @Pattern(regexp = SignInName.NICKNAME_PATTERN) String nickname,
+			@NotBlank @Size(max = 200) String currentPassword) {
+
+		NamesChange {
+			email = SignInName.cleanEmail(email);
+			nickname = Text.clean(nickname);
+		}
+	}
+
+	/** @param credential the ID token from Google's button */
+	record FirstPassword(@NotNull @Pattern(regexp = PhoneNumber.PATTERN) String phone, @NotBlank String newPassword,
+			@NotBlank @Size(max = 5000) String credential) {
+
+		FirstPassword {
 			phone = Text.clean(phone);
 			phone = phone == null ? null : PhoneNumber.normalize(phone);
 		}
@@ -146,6 +171,36 @@ class AccountController {
 		});
 	}
 
+	/** Changes the email address and the nickname used to sign in. */
+	@PutMapping("/names")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void changeNames(@Valid @RequestBody NamesChange input, @AuthenticationPrincipal CurrentLogin login,
+			HttpServletRequest request) {
+		long id = CurrentLogin.customerId(login);
+		// A taken name counts as a failure, for the same reason as above.
+		limitFailures(request, () -> {
+			customers.checkCurrentPassword(id, input.currentPassword());
+			customers.changeNames(id, input.email(), input.nickname());
+		});
+	}
+
+	/** Lets a customer who only used Google also sign in with a phone number and a password. */
+	@PostMapping("/password")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void createPassword(@Valid @RequestBody FirstPassword input, @AuthenticationPrincipal CurrentLogin login,
+			HttpServletRequest request, HttpServletResponse response) {
+		long id = CurrentLogin.customerId(login);
+		if (customers.get(id).hasPassword()) {
+			throw new ApiException(HttpStatus.CONFLICT, "PASSWORD_EXISTS");
+		}
+		PasswordRules.check("newPassword", input.newPassword(), input.phone());
+		GoogleUser user = checkGoogle(id, input.credential(), request);
+		// A number that is taken counts as a failure here, too.
+		limitFailures(request, () -> customers.createPassword(id, user.subject(), input.phone(), input.newPassword()));
+		googleProof.finish(response);
+		customers.useGoogleEmail(id);
+	}
+
 	/** Signs the customer out everywhere and starts a new login here. */
 	@PutMapping("/password")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
@@ -178,14 +233,20 @@ class AccountController {
 		}
 		else {
 			require("credential", input.credential());
-			GoogleUser user = googleProof.check(input.credential(), request);
-			if (googleAccounts.find(user).filter(found -> found == id).isEmpty()) {
-				throw ApiException.invalid("credential", "OTHER_ACCOUNT");
-			}
+			checkGoogle(id, input.credential(), request);
 			googleProof.finish(response);
 		}
 		customers.delete(id);
 		signIns.end(false, null, request, response);
+	}
+
+	/** Refuses another Google account than the linked one. */
+	private GoogleUser checkGoogle(long id, String credential, HttpServletRequest request) {
+		GoogleUser user = googleProof.check(credential, request);
+		if (googleAccounts.find(user).filter(found -> found == id).isEmpty()) {
+			throw ApiException.invalid("credential", "OTHER_ACCOUNT");
+		}
+		return user;
 	}
 
 	private static void require(String field, String value) {

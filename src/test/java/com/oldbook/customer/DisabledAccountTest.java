@@ -129,7 +129,7 @@ class DisabledAccountTest {
 	/** The owner disables the account just after a password was checked. */
 	@Test
 	void refusesWhatWasAlreadyRunning() throws Exception {
-		CustomerService.Checked checked = customers.checkSignIn(PHONE, PASSWORD);
+		CustomerService.Checked checked = customers.checkSignIn(customers.find(SignInName.of(PHONE)), PASSWORD);
 		long id = id(PHONE);
 		change(true);
 		assertThatThrownBy(() -> customers.confirm(checked)).hasMessage("SIGN_IN_REQUIRED");

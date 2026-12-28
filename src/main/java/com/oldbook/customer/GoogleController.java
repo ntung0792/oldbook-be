@@ -101,6 +101,7 @@ class GoogleController {
 		String checkedHash = checkPassword(id, input.currentPassword(), request);
 		accounts.link(id, checkedHash, proof.check(input.credential(), request));
 		proof.finish(response);
+		customers.useGoogleEmail(id);
 	}
 
 	/** Signs the customer out everywhere and starts a new login here. Works while Google sign-in is off, too. */

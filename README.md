@@ -107,10 +107,14 @@ and attempt limits. The rules for changing an order are in `order/Order.java`. D
   `POST /api/customer/google/session`. The server then starts a normal login, as after a password.
 - The server checks the signature with Google's public keys, and that the token is new and was made for this store and
   this browser. For the last part, Google repeats a value (`nonce`) that belongs to a cookie of the browser.
-- Only Google's permanent number of a person finds an account. The email address is only shown, and used by the owner's
+- Only Google's permanent number of a person finds an account. Google's email address is shown and used by the owner's
   search. Accounts with the same address are never connected by themselves.
 - A customer can link a Google account with the current password, and unlink it again. An account that was created with
-  Google has no phone number and no password.
+  Google has no phone number and no password, until the customer adds both and confirms that with Google
+  (`POST /api/customer/password`). Then both ways open the same account.
+- With a password, an account opens with its phone number, email address or nickname. Each belongs to one account. Nobody
+  checks that the phone number or address belongs to the customer. When Google is linked, its address is used if the
+  account has none and no other account has it.
 - The owner cannot sign in with Google. While a temporary password is active, Google does not open the account either.
 - The tests use a Google of their own, see `FakeGoogle`. To try the real one, follow the deploy guide and start the
   server with `GOOGLE_CLIENT_ID` set.
