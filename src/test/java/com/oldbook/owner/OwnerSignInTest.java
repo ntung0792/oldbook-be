@@ -137,21 +137,14 @@ class OwnerSignInTest {
 	}
 
 	@Test
-	void endsASessionAfterTwelveIdleHours() throws Exception {
-		Cookie session = signedInSession();
-		makeIdle(Duration.ofHours(12).minusMinutes(1));
-		mvc.perform(get("/api/admin/session").cookie(session)).andExpect(status().isOk());
-		makeIdle(Duration.ofHours(12).plusMinutes(1));
-		expectSignedOut(session);
-	}
-
-	@Test
-	void changesThePasswordAndSignsOutOtherSessions() throws Exception {
+	void changesThePasswordAndSignsOutEverywhereElse() throws Exception {
 		Cookie here = signedInSession();
 		Cookie elsewhere = signedInSession();
-		changePassword(here, PASSWORD, "another long password").andExpect(status().isNoContent());
+		Cookie renewed = changePassword(here, PASSWORD, "another long password").andExpect(status().isNoContent())
+				.andReturn().getResponse().getCookie("owner-access");
 
-		mvc.perform(get("/api/admin/session").cookie(here)).andExpect(status().isOk());
+		mvc.perform(get("/api/admin/session").cookie(renewed)).andExpect(status().isOk());
+		expectSignedOut(here);
 		expectSignedOut(elsewhere);
 		signIn("chutiem", PASSWORD).andExpect(status().isUnauthorized());
 		signIn("chutiem", "another long password").andExpect(status().isOk());
@@ -196,7 +189,7 @@ class OwnerSignInTest {
 	}
 
 	private Cookie signedInSession() throws Exception {
-		return signIn("chutiem", PASSWORD).andExpect(status().isOk()).andReturn().getResponse().getCookie("owner-session");
+		return signIn("chutiem", PASSWORD).andExpect(status().isOk()).andReturn().getResponse().getCookie("owner-access");
 	}
 
 	private ResultActions changePassword(Cookie session, String current, String replacement) throws Exception {
@@ -212,11 +205,5 @@ class OwnerSignInTest {
 	private void moveFailuresBack(Duration time) {
 		jdbc.sql("UPDATE attempt SET created_at = created_at - make_interval(secs => :secs)")
 				.param("secs", time.toSeconds()).update();
-	}
-
-	private void makeIdle(Duration time) {
-		long lastUsed = System.currentTimeMillis() - time.toMillis();
-		jdbc.sql("UPDATE spring_session SET last_access_time = :time, expiry_time = :time + max_inactive_interval * 1000")
-				.param("time", lastUsed).update();
 	}
 }

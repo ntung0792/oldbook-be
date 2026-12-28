@@ -21,11 +21,6 @@ spring:
       # Amounts and quantities are whole numbers. Without this, 1.9 would silently become 1.
       accept-float-as-int: false
 
-  session:
-    timeout: 12h
-    jdbc:
-      initialize-schema: never
-
   servlet:
     multipart:
       max-file-size: 10MB
@@ -37,6 +32,9 @@ store:
 visitor:
   key: ${VISITOR_KEY:}
 
+token:
+  key: ${TOKEN_KEY:}
+
 photos:
   directory: ${PHOTO_DIR:}
 
@@ -47,7 +45,7 @@ server:
   # Takes the visitor's address from the web server in front. Tomcat trusts this header only from private addresses.
   forward-headers-strategy: native
 
-# Session cookies are sent over encrypted connections only.
+# Sign-in cookies are sent over encrypted connections only.
 secure-cookies: true
 
 management:

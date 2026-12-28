@@ -97,6 +97,11 @@ find them with the order code and phone number as before, and they never appear 
 again once. If you roll back this update, accounts are unavailable until you update again, but nothing in them is lost.
 Orders placed in the meantime are guest orders.
 
+**The update to sign-in with tokens** needs a new setting. Copy the new `compose.yaml` and `backup.sh` into the folder,
+and add `TOKEN_KEY` to `.env` with a new value from `openssl rand -hex 32`. Everybody, including the owner, signs in
+again once. Accounts, passwords and orders do not change. Update the website and the server together. After a rollback,
+everybody signs in again once more.
+
 To roll back, put the old versions back in `.env` and run the same command. The older server also works with the newer
 database, unless the notes of an update say otherwise. In that case, restore the backup from step 1.
 

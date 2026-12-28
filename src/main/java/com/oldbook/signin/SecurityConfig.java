@@ -1,7 +1,8 @@
-package com.oldbook.common;
+package com.oldbook.signin;
 
 import java.io.IOException;
 
+import com.oldbook.common.ApiError;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
@@ -13,6 +14,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -29,13 +32,14 @@ class SecurityConfig {
 	}
 
 	@Bean
-	SecurityFilterChain security(HttpSecurity http) throws Exception {
+	SecurityFilterChain security(HttpSecurity http, SignInCookies cookies, AccessTokens accessTokens,
+			EndedLogins endedLogins) throws Exception {
 		return http
 				.authorizeHttpRequests(requests -> requests
-						.requestMatchers(HttpMethod.POST, "/api/admin/session").permitAll()
+						.requestMatchers(HttpMethod.POST, "/api/admin/session", "/api/admin/session/refresh").permitAll()
 						.requestMatchers(OWNER_ADDRESSES).hasRole("OWNER")
 						.requestMatchers(HttpMethod.POST, "/api/customer/account").permitAll()
-						.requestMatchers("/api/customer/session").permitAll()
+						.requestMatchers("/api/customer/session", "/api/customer/session/refresh").permitAll()
 						.requestMatchers(HttpMethod.PUT, "/api/customer/password").hasAnyRole("CUSTOMER", "PASSWORD_CHANGE")
 						.requestMatchers("/api/customer/**").hasRole("CUSTOMER")
 						.anyRequest().permitAll())
@@ -53,7 +57,13 @@ class SecurityConfig {
 								write(response, HttpStatus.UNAUTHORIZED, "SIGN_IN_REQUIRED");
 							}
 						}))
-				// Sessions starts every session, and nothing else may create one.
+				.addFilterBefore(new AccessTokenFilter(cookies, accessTokens, endedLogins),
+						UsernamePasswordAuthenticationFilter.class)
+				// Everything about a visitor is in the cookies. The server keeps no session. The policy STATELESS is not
+				// used, because it takes every request for a new sign-in and then replaces the XSRF-TOKEN cookie.
+				.sessionManagement(AbstractHttpConfigurer::disable)
+				.securityContext(context -> context
+						.securityContextRepository(new RequestAttributeSecurityContextRepository()))
 				.requestCache(AbstractHttpConfigurer::disable)
 				.logout(AbstractHttpConfigurer::disable)
 				.build();

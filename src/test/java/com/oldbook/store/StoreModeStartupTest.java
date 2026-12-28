@@ -51,6 +51,14 @@ class StoreModeStartupTest {
 		assertThatThrownBy(() -> start(mode).close()).hasStackTraceContaining("Failed to bind properties under 'store");
 	}
 
+	/** Anyone could guess a short key and sign in as the owner. */
+	@ParameterizedTest
+	@ValueSource(strings = { "", "too short" })
+	void refusesAMissingOrShortTokenKey(String key) {
+		assertThatThrownBy(() -> start("demo", key).close())
+				.hasStackTraceContaining("TOKEN_KEY must be a random secret of at least 32 characters");
+	}
+
 	@Test
 	void refusesAModeThatDiffersFromTheSavedOne() {
 		start("demo").close();
@@ -74,9 +82,14 @@ class StoreModeStartupTest {
 	}
 
 	private ConfigurableApplicationContext start(String mode) {
+		return start(mode, "test-token-key-test-token-key-test");
+	}
+
+	private ConfigurableApplicationContext start(String mode, String tokenKey) {
 		return SpringApplication.run(OldBookApplication.class,
 				"--STORE_MODE=" + mode,
 				"--VISITOR_KEY=test-key-test-key-test-key-test-key",
+				"--TOKEN_KEY=" + tokenKey,
 				"--PHOTO_DIR=target/test-photos",
 				"--DB_URL=" + databaseUrl,
 				"--DB_USERNAME=" + postgres.getUsername(),

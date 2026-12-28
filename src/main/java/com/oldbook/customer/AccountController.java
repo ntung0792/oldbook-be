@@ -1,25 +1,26 @@
 package com.oldbook.customer;
 
-import java.security.Principal;
-
 import com.oldbook.common.ApiException;
 import com.oldbook.common.AttemptLimiter;
 import com.oldbook.common.AttemptLimiter.Kind;
 import com.oldbook.common.PhoneNumber;
 import com.oldbook.common.Province;
-import com.oldbook.common.Sessions;
 import com.oldbook.common.Text;
 import com.oldbook.common.VisitorId;
 import com.oldbook.customer.CustomerService.Customer;
+import com.oldbook.signin.CurrentLogin;
+import com.oldbook.signin.Person;
+import com.oldbook.signin.Role;
+import com.oldbook.signin.SignIns;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -28,7 +29,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The account of the signed-in customer. The account always comes from the session, never from the request. */
+/** The account of the signed-in customer. The account always comes from the access token, never from the request. */
 @RestController
 @RequestMapping("/api/customer")
 class AccountController {
@@ -82,23 +83,23 @@ class AccountController {
 	private final CustomerService customers;
 	private final AttemptLimiter limiter;
 	private final VisitorId visitorId;
-	private final Sessions sessions;
+	private final SignIns signIns;
 
-	AccountController(CustomerService customers, AttemptLimiter limiter, VisitorId visitorId, Sessions sessions) {
+	AccountController(CustomerService customers, AttemptLimiter limiter, VisitorId visitorId, SignIns signIns) {
 		this.customers = customers;
 		this.limiter = limiter;
 		this.visitorId = visitorId;
-		this.sessions = sessions;
+		this.signIns = signIns;
 	}
 
 	@GetMapping("/account")
-	Account get(Principal session) {
-		return Account.of(customers.get(customers.require(session)));
+	Account get(@AuthenticationPrincipal CurrentLogin login) {
+		return Account.of(customers.get(CurrentLogin.customerId(login)));
 	}
 
 	@PutMapping("/account")
-	Account changeDetails(@Valid @RequestBody AccountInput input, Principal session) {
-		long id = customers.require(session);
+	Account changeDetails(@Valid @RequestBody AccountInput input, @AuthenticationPrincipal CurrentLogin login) {
+		long id = CurrentLogin.customerId(login);
 		AddressInput address = input.address();
 		if (address == null) {
 			customers.changeDetails(id, input.name(), null, null, null);
@@ -112,8 +113,9 @@ class AccountController {
 
 	@PutMapping("/phone")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void changePhone(@Valid @RequestBody PhoneChange input, Principal session, HttpServletRequest request) {
-		long id = customers.require(session);
+	void changePhone(@Valid @RequestBody PhoneChange input, @AuthenticationPrincipal CurrentLogin login,
+			HttpServletRequest request) {
+		long id = CurrentLogin.customerId(login);
 		// A number that is taken counts as a failure too, so nobody can find out which numbers have an account.
 		limitFailures(request, () -> {
 			customers.checkCurrentPassword(id, input.currentPassword());
@@ -121,35 +123,37 @@ class AccountController {
 		});
 	}
 
+	/** Signs the customer out everywhere and starts a new login here. */
 	@PutMapping("/password")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void changePassword(@Valid @RequestBody CustomerPasswordChange input, Principal session,
+	void changePassword(@Valid @RequestBody CustomerPasswordChange input, @AuthenticationPrincipal CurrentLogin login,
 			HttpServletRequest request, HttpServletResponse response) {
-		if (request.isUserInRole("PASSWORD_CHANGE")) {
-			long id = customers.replaceTemporaryPassword(session, input.newPassword());
-			sessions.start(CustomerService.sessionName(id), "CUSTOMER", request, response);
-			return;
+		long id = login.person().customerId();
+		if (login.role() == Role.PASSWORD_CHANGE) {
+			customers.replaceTemporaryPassword(id, input.newPassword());
 		}
-		long id = customers.require(session);
-		if (input.currentPassword() == null || input.currentPassword().isBlank()) {
-			throw ApiException.invalid("currentPassword", "REQUIRED");
+		else {
+			if (input.currentPassword() == null || input.currentPassword().isBlank()) {
+				throw ApiException.invalid("currentPassword", "REQUIRED");
+			}
+			limitFailures(request, () -> customers.checkCurrentPassword(id, input.currentPassword()));
+			customers.changePassword(id, input.newPassword());
 		}
-		limitFailures(request, () -> customers.checkCurrentPassword(id, input.currentPassword()));
-		customers.changePassword(id, input.newPassword(), request.getSession().getId());
+		signIns.start(Person.customer(id), () -> Role.CUSTOMER, response);
 	}
 
 	/** Uses POST, because the password must not be in the address and DELETE has no body. */
 	@PostMapping("/account/deletion")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void delete(@Valid @RequestBody AccountDeletion input, Principal session, HttpServletRequest request,
-			HttpSession current) {
-		long id = customers.require(session);
+	void delete(@Valid @RequestBody AccountDeletion input, @AuthenticationPrincipal CurrentLogin login,
+			HttpServletRequest request, HttpServletResponse response) {
+		long id = CurrentLogin.customerId(login);
 		limitFailures(request, () -> customers.checkCurrentPassword(id, input.currentPassword()));
 		customers.delete(id);
-		current.invalidate();
+		signIns.end(false, null, request, response);
 	}
 
-	/** Shares its count with sign-in, so a stolen session gives no extra attempts to guess the password. */
+	/** Shares its count with sign-in, so a stolen token gives no extra attempts to guess the password. */
 	private void limitFailures(HttpServletRequest request, Runnable action) {
 		limiter.run(Kind.CUSTOMER_SIGN_IN, visitorId.of(request.getRemoteAddr()), () -> {
 			action.run();

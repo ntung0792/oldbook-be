@@ -47,6 +47,7 @@ Docker must be running, because the tests use a real PostgreSQL.
 |---|---|
 | `STORE_MODE` | `demo` or `real`. Required. The first start saves it in the database, and it cannot be changed afterwards. |
 | `VISITOR_KEY` | A random secret of at least 32 characters. It keeps visitors' network addresses anonymous. Required. |
+| `TOKEN_KEY` | Another random secret of at least 32 characters. It signs the access tokens, so whoever knows it can sign in as anybody. Changing it signs nobody out, because browsers then ask for a new token. Required. |
 | `PHOTO_DIR` | The folder for uploaded photos. The web server shows it under `/photos`. Required. |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | The database connection. Required. |
 
@@ -70,7 +71,7 @@ java -jar target/oldbook-be.jar --spring.profiles.active=local --command=reset-d
 ```
 
 **It deletes all orders, books, uploads and settings**, adds the sample data, sets the owner's username and password,
-and signs out every session. The password is given as for `set-owner`. The server can keep running. The command
+and signs everybody out. The password is given as for `set-owner`. The server can keep running. The command
 refuses to work on a real store.
 
 The sample books are in `src/main/resources/demo`. Their covers were drawn for this project, and the contact details
@@ -79,18 +80,31 @@ are made up.
 ## Where things are
 
 Each business area has its own package under `com.oldbook`: `store`, `owner`, `customer`, `catalog`, `photo` and
-`order`. The `demo` package has the sample data and the reset. The `common` package has the shared error format,
-request log, sessions, passwords and attempt limits.
-The rules for changing an order are in `order/Order.java`. Database changes are in `src/main/resources/db/migration`,
-named by date and time.
+`order`. The `signin` package has the tokens, their cookies and the rules for who may use which address. The `demo`
+package has the sample data and the reset. The `common` package has the shared error format, request log, passwords
+and attempt limits. The rules for changing an order are in `order/Order.java`. Database changes are in
+`src/main/resources/db/migration`, named by date and time.
+
+## How signing in works
+
+- After the password check, the browser gets two cookies that scripts cannot read. The **access token** is a signed JWT
+  with the person and role. It lasts 10 minutes and is checked without the database. The **refresh token** is a random
+  value. The database has only its hash.
+- When the access token has expired, the website calls `POST /api/customer/session/refresh`, or the same under
+  `/api/admin`. The answer replaces both tokens.
+- A refresh token works once. If an old one is used again after 30 seconds, someone may have stolen it, so that login
+  ends. Within 30 seconds it is probably a second tab, which gets an access token only.
+- A login ends after 30 days for customers and 7 days for the owner, and earlier by signing out, a new password, a
+  temporary password or deleting the account. The server remembers ended logins for a few minutes, so their access
+  tokens stop working too. After a command such as `set-owner` this takes up to a minute.
+- The owner and customers have separate cookies, such as `owner-access` and `customer-access`. The address decides
+  which ones count. A bad or old token never causes an error. It only means that the visitor is a guest.
 
 ## Rules for this code
 
 - Every error response has a fixed `code`, and `fields` when input is wrong. The website turns codes into messages.
-- Every address under `/api/admin` needs a session with the role `OWNER`. The owner and customers have separate
-  cookies, `owner-session` and `customer-session`. The address decides which one counts.
-- Everything under `/api/customer` needs a session with the role `CUSTOMER`, except registration and
-  `/api/customer/session`.
+- Every address under `/api/admin` needs the role `OWNER`, except signing in and refreshing.
+- Everything under `/api/customer` needs the role `CUSTOMER`, except registration and `/api/customer/session`.
 - Every change needs the `XSRF-TOKEN` cookie repeated in the `X-XSRF-TOKEN` header.
 - Logs never contain request bodies, cookies, network addresses, search terms or order codes.
 - This repository is public. Never commit secrets, real personal details or production settings.

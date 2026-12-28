@@ -49,7 +49,7 @@ class CustomerAccountTest {
 
 	@BeforeEach
 	void prepare() {
-		for (String table : List.of("attempt", "spring_session", "customer")) {
+		for (String table : List.of("attempt", "customer")) {
 			jdbc.sql("DELETE FROM " + table).update();
 		}
 	}
@@ -89,17 +89,17 @@ class CustomerAccountTest {
 	}
 
 	@Test
-	void treatsASessionWithoutAnAccountAsAGuest() throws Exception {
+	void givesNothingToATokenWithoutAnAccount() throws Exception {
 		Cookie session = session(register("Mẫu", PHONE, PASSWORD));
 		jdbc.sql("DELETE FROM customer").update();
-		expectSignedIn(session, false);
+		mvc.perform(get("/api/customer/account").cookie(session)).andExpect(status().isUnauthorized());
 	}
 
 	@Test
 	void doesNotTakeTheOwnerForACustomer() throws Exception {
 		owners.setOwner("chutiem", "a long password");
-		Cookie owner = signInAsOwner().andExpect(status().isOk()).andReturn().getResponse().getCookie("owner-session");
-		Cookie copied = new Cookie("customer-session", owner.getValue());
+		Cookie owner = signInAsOwner().andExpect(status().isOk()).andReturn().getResponse().getCookie("owner-access");
+		Cookie copied = new Cookie("customer-access", owner.getValue());
 		expectSignedIn(copied, false);
 		mvc.perform(get("/api/customer/anything").cookie(copied)).andExpect(status().isUnauthorized());
 	}
@@ -290,7 +290,7 @@ class CustomerAccountTest {
 	}
 
 	private static Cookie session(ResultActions answer) {
-		return answer.andReturn().getResponse().getCookie("customer-session");
+		return answer.andReturn().getResponse().getCookie("customer-access");
 	}
 
 	private void expectSignedIn(Cookie session, boolean signedIn) throws Exception {

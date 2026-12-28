@@ -11,6 +11,9 @@ store:
 visitor:
   key: local-only-key-for-development-use
 
+token:
+  key: local-only-token-key-for-development
+
 photos:
   directory: local-photos
 

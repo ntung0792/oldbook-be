@@ -1,6 +1,5 @@
 package com.oldbook.order;
 
-import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -10,7 +9,7 @@ import com.oldbook.common.AttemptLimiter.Kind;
 import com.oldbook.common.PhoneNumber;
 import com.oldbook.common.Text;
 import com.oldbook.common.VisitorId;
-import com.oldbook.customer.CustomerService;
+import com.oldbook.signin.CurrentLogin;
 import com.oldbook.store.BankDetails;
 import com.oldbook.store.PaymentMethod;
 import com.oldbook.store.StoreService;
@@ -21,6 +20,7 @@ import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -60,25 +60,23 @@ class OrderController {
 	private final VisitorId visitorId;
 	private final BrowserCookie browserCookie;
 	private final AttemptLimiter limiter;
-	private final CustomerService customers;
 
 	OrderController(OrderService orders, StoreService store, VisitorId visitorId, BrowserCookie browserCookie,
-			AttemptLimiter limiter, CustomerService customers) {
+			AttemptLimiter limiter) {
 		this.orders = orders;
 		this.store = store;
 		this.visitorId = visitorId;
 		this.browserCookie = browserCookie;
 		this.limiter = limiter;
-		this.customers = customers;
 	}
 
-	/** The input says whether the order is for an account. Which account it is always comes from the session. */
+	/** The input says whether the order is for an account. Which account it is always comes from the access token. */
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	ResponseEntity<PlacedOrder> place(@Valid @RequestBody OrderInput input,
 			@CookieValue(name = BrowserCookie.NAME, required = false) String cookie, HttpServletRequest request,
-			Principal session) {
-		Long customerId = Boolean.TRUE.equals(input.forAccount()) ? customers.require(session) : null;
+			@AuthenticationPrincipal CurrentLogin login) {
+		Long customerId = Boolean.TRUE.equals(input.forAccount()) ? CurrentLogin.customerId(login) : null;
 		String browser = cookie == null || cookie.isBlank() ? browserCookie.valueFor(input.idempotencyKey()) : cookie;
 		Order order = orders.place(input, visitorId.of(request.getRemoteAddr()), browserCookie.hash(browser),
 				customerId);

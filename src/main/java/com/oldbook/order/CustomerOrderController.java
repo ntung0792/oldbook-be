@@ -1,12 +1,11 @@
 package com.oldbook.order;
 
-import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
 import com.oldbook.common.ApiException;
-import com.oldbook.customer.CustomerService;
+import com.oldbook.signin.CurrentLogin;
 import com.oldbook.store.StoreService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -14,6 +13,7 @@ import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,20 +40,19 @@ class CustomerOrderController {
 	}
 
 	private final OrderRepository orders;
-	private final CustomerService customers;
 	private final StoreService store;
 
-	CustomerOrderController(OrderRepository orders, CustomerService customers, StoreService store) {
+	CustomerOrderController(OrderRepository orders, StoreService store) {
 		this.orders = orders;
-		this.customers = customers;
 		this.store = store;
 	}
 
 	/** Newest first. */
 	@GetMapping
 	@Transactional(readOnly = true)
-	CustomerOrderList list(@RequestParam(defaultValue = "1") @Min(1) @Max(100_000) int page, Principal session) {
-		long customer = customers.require(session);
+	CustomerOrderList list(@RequestParam(defaultValue = "1") @Min(1) @Max(100_000) int page,
+			@AuthenticationPrincipal CurrentLogin login) {
+		long customer = CurrentLogin.customerId(login);
 		Page<Order> found = orders.findByCustomerId(customer,
 				PageRequest.of(page - 1, PAGE_SIZE, Sort.by(Sort.Direction.DESC, "createdAt", "id")));
 		return new CustomerOrderList(found.map(CustomerOrderController::row).toList(), found.getTotalElements(),
@@ -61,8 +60,8 @@ class CustomerOrderController {
 	}
 
 	@GetMapping("/{code}")
-	CustomerOrder get(@PathVariable String code, Principal session) {
-		Order order = orders.findByCodeAndCustomerId(code, customers.require(session))
+	CustomerOrder get(@PathVariable String code, @AuthenticationPrincipal CurrentLogin login) {
+		Order order = orders.findByCodeAndCustomerId(code, CurrentLogin.customerId(login))
 				.orElseThrow(ApiException::notFound);
 		return CustomerOrder.of(order, store.settings().bank());
 	}
