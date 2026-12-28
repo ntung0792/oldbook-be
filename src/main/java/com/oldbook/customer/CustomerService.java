@@ -8,6 +8,7 @@ import java.util.Optional;
 import com.oldbook.common.ApiException;
 import com.oldbook.common.AttemptLimiter;
 import com.oldbook.common.AttemptLimiter.Kind;
+import com.oldbook.common.EmailAddress;
 import com.oldbook.common.Passwords;
 import com.oldbook.common.PhoneNumber;
 import com.oldbook.common.Text;
@@ -85,6 +86,12 @@ public class CustomerService {
 				SELECT id FROM customer WHERE id = :id AND temporary_until IS NULL AND disabled_at IS NULL FOR SHARE
 				""")
 				.param("id", id).query(Long.class).optional().orElseThrow(CurrentLogin::signInRequired);
+	}
+
+	/** The address of the linked Google account, if the store can send emails to it. */
+	public Optional<String> googleEmail(long id) {
+		return Optional.ofNullable(get(id).googleEmail())
+				.filter(email -> email.length() <= EmailAddress.MAX_LENGTH && email.matches(EmailAddress.PATTERN));
 	}
 
 	/** What the customer may do now. Empty when it is disabled, or it or the temporary password has ended. */

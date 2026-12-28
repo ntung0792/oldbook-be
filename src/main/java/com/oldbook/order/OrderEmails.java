@@ -39,6 +39,10 @@ class OrderEmails {
 		this.mail = mail;
 	}
 
+	boolean areOn() {
+		return mail.enabled();
+	}
+
 	/** For an order that was just placed. */
 	@Transactional(propagation = Propagation.MANDATORY)
 	void addForNewOrder(Order order) {

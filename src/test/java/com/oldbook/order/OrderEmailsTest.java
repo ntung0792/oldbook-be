@@ -11,11 +11,14 @@ import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.stream.IntStream;
@@ -23,6 +26,7 @@ import java.util.stream.IntStream;
 import com.jayway.jsonpath.JsonPath;
 import com.oldbook.IntegrationTest;
 import com.oldbook.store.MailProperties;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -160,6 +164,44 @@ class OrderEmailsTest extends OrderTestBase {
 		change(code, 0, "CONFIRMED", "").andExpect(status().isOk());
 		sender.sendWaiting();
 		assertThat(received()).containsExactly(OWNER + ": Đơn mới " + code + ", 130.000\u00a0₫");
+	}
+
+	/** A page that was open before emails were turned on does not ask for an address. */
+	@Test
+	void usesTheAddressOfGoogleOnlyWhenThePageDidNotAsk() throws Exception {
+		jdbc.sql("DELETE FROM customer").update();
+		Cookie customer = mvc.perform(post("/api/customer/account").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\":\"Mẫu\",\"phone\":\"0900000123\",\"password\":\"sách cũ hay\"}"))
+				.andReturn().getResponse().getCookie("customer-access");
+		Input forAccount = order(book, 1, 50000).with("forAccount", "true");
+		assertThat(addressAfter(customer, forAccount)).as("without Google").isEmpty();
+
+		jdbc.sql("""
+				INSERT INTO external_identity (provider, subject, customer_id, email)
+				SELECT 'GOOGLE', '111', id, 'google@example.com' FROM customer
+				""").update();
+		assertThat(addressAfter(customer, forAccount)).contains("google@example.com");
+		sender.sendWaiting();
+		assertThat(received()).anyMatch(email -> email.startsWith("google@example.com: Tiệm đã nhận đơn"));
+
+		assertThat(addressAfter(customer, forAccount.with("email", "\"khac@example.com\""))).contains("khac@example.com");
+		assertThat(addressAfter(customer, forAccount.with("email", "\"\""))).as("removed by the customer").isEmpty();
+		assertThat(addressAfter(customer, order(book, 1, 50000))).as("ordered as a guest").isEmpty();
+
+		jdbc.sql("UPDATE external_identity SET email = 'khách@example.com'").update();
+		assertThat(addressAfter(customer, forAccount)).as("an address the store cannot use").isEmpty();
+		jdbc.sql("DELETE FROM customer").update();
+	}
+
+	/** Places the order, and cancels it so the limit for new orders is not reached. */
+	private Optional<String> addressAfter(Cookie customer, Input input) throws Exception {
+		jdbc.sql("DELETE FROM attempt").update();
+		String code = code(mvc.perform(request(input.with("idempotencyKey", "\"" + UUID.randomUUID() + "\""))
+				.cookie(customer)).andExpect(status().isCreated()));
+		Object email = jdbc.sql("SELECT email FROM orders WHERE code = :code").param("code", code).query().singleRow()
+				.get("email");
+		jdbc.sql("UPDATE orders SET status = 'CANCELLED' WHERE code = :code").param("code", code).update();
+		return Optional.ofNullable((String) email);
 	}
 
 	@Test

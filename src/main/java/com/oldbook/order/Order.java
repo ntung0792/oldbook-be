@@ -104,15 +104,18 @@ class Order {
 	protected Order() {
 	}
 
-	/** @param customerId missing for guests */
-	Order(String code, OrderInput input, List<OrderItem> items, String browserHash, Long customerId) {
+	/**
+	 * @param email where to send emails about the order. Missing for none.
+	 * @param customerId missing for guests
+	 */
+	Order(String code, OrderInput input, String email, List<OrderItem> items, String browserHash, Long customerId) {
 		this.code = code;
 		this.status = OrderStatus.NEW;
 		this.paymentStatus = PaymentStatus.UNPAID;
 		this.paymentMethod = input.paymentMethod();
 		this.recipientName = input.recipientName();
 		this.phone = input.phone();
-		this.email = input.email();
+		this.email = email;
 		this.province = input.province().displayName();
 		this.ward = input.ward();
 		this.street = input.street();

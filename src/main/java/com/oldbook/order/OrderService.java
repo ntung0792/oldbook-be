@@ -83,9 +83,21 @@ class OrderService {
 				.map(item -> OrderItem.of(locked.get(item.bookId()), item.quantity()))
 				.toList();
 		input.items().forEach(item -> locked.get(item.bookId()).reserve(item.quantity()));
-		Order order = orders.save(new Order(OrderCode.create(), input, items, browserHash, customerId));
+		Order order = orders.save(new Order(OrderCode.create(), input, emailFor(input, customerId), items, browserHash,
+				customerId));
 		emails.addForNewOrder(order);
 		return order;
+	}
+
+	/**
+	 * What the customer entered comes first, also when that is nothing. A page that did not ask, for example because it
+	 * was open before emails were turned on, must not cost a customer with a Google account the emails.
+	 */
+	private String emailFor(OrderInput input, Long customerId) {
+		if (input.email() != null) {
+			return input.email().isEmpty() ? null : input.email();
+		}
+		return customerId != null && emails.areOn() ? customers.googleEmail(customerId).orElse(null) : null;
 	}
 
 	/** An order, but only for the browser that placed it. */
