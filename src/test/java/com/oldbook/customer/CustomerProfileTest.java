@@ -89,6 +89,12 @@ class CustomerProfileTest {
 	}
 
 	@Test
+	void ignoresAContactNumberBesideTheNumberToSignInWith() throws Exception {
+		send("PUT", "/account", session, "{\"name\":\"Mẫu\",\"contactPhone\":\"0900000789\"}").andExpect(status().isOk());
+		expectAccount(session, "{\"phone\":\"0900000123\",\"contactPhone\":null}");
+	}
+
+	@Test
 	void changesThePhoneNumber() throws Exception {
 		changePhone("+84 900 000 789", PASSWORD).andExpect(status().isNoContent());
 		expectAccount(session, "{\"phone\":\"0900000789\"}");

@@ -136,6 +136,28 @@ class GoogleSignInTest {
 				.andExpect(jsonPath("$.google.email").value("new@example.com"));
 	}
 
+	/** Nobody checks the number. So it opens nothing, and does not keep its real holder from registering. */
+	@Test
+	void savesAPhoneNumberThatIsOnlyForContact() throws Exception {
+		MockHttpServletResponse signedIn = signIn(token("111")).andReturn().getResponse();
+		Cookie customer = signedIn.getCookie("customer-access");
+		send(put("/api/customer/account"), "{\"name\":\"Mẫu\",\"contactPhone\":\"+84 900.000.123\"}", customer)
+				.andExpect(status().isOk()).andExpect(jsonPath("$.contactPhone").value("0900000123"))
+				.andExpect(jsonPath("$.phone").isEmpty());
+		account(signedIn).andExpect(jsonPath("$.contactPhone").value("0900000123"));
+
+		send(put("/api/customer/account"), "{\"name\":\"Mẫu\",\"contactPhone\":\"12345\"}", customer)
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields[0].field").value("contactPhone"))
+				.andExpect(jsonPath("$.fields[0].code").value("INVALID"));
+		send(post("/api/customer/session"), "{\"phone\":\"0900000123\",\"password\":\"sách cũ hay\"}")
+				.andExpect(status().isUnauthorized());
+		register();
+		account(signedIn).andExpect(jsonPath("$.contactPhone").value("0900000123"));
+
+		send(put("/api/customer/account"), "{\"name\":\"Mẫu\",\"contactPhone\":\" \"}", customer)
+				.andExpect(status().isOk()).andExpect(jsonPath("$.contactPhone").isEmpty());
+	}
+
 	@Test
 	void neverGivesOwnerAccess() throws Exception {
 		owners.setOwner("111@example.com", "a long password");

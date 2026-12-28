@@ -96,6 +96,16 @@ class CustomerListTest {
 		list(text).andExpect(jsonPath("$.customers[*].id").value(contains((int) (found.equals("Ánh") ? first : second))));
 	}
 
+	@Test
+	void showsAndFindsTheContactNumberOfAGoogleAccount() throws Exception {
+		jdbc.sql("UPDATE customer SET contact_phone = '0900000789' WHERE id = :id").param("id", second).update();
+		list("0900 000 789").andExpect(jsonPath("$.customers[*].id").value(contains((int) second)))
+				.andExpect(jsonPath("$.customers[0].contactPhone").value("0900000789"))
+				.andExpect(jsonPath("$.customers[0].phone").isEmpty());
+		open(second).andExpect(jsonPath("$.contactPhone").value("0900000789"))
+				.andExpect(jsonPath("$.phone").isEmpty());
+	}
+
 	@ParameterizedTest
 	@ValueSource(strings = { "%", "_", "!", "không có ai", "0900 999 999" })
 	void findsNobody(String text) throws Exception {
