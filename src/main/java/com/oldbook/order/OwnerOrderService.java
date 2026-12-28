@@ -15,6 +15,7 @@ import com.oldbook.common.ApiError;
 import com.oldbook.common.ApiException;
 import com.oldbook.common.PhoneNumber;
 import com.oldbook.common.Text;
+import com.oldbook.order.OrderEmails.Kind;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -30,10 +31,12 @@ class OwnerOrderService {
 
 	private final OrderRepository orders;
 	private final BookRepository books;
+	private final OrderEmails emails;
 
-	OwnerOrderService(OrderRepository orders, BookRepository books) {
+	OwnerOrderService(OrderRepository orders, BookRepository books, OrderEmails emails) {
 		this.orders = orders;
 		this.books = books;
+		this.emails = emails;
 	}
 
 	/** Newest first. The text can be part of an order code or phone number. A missing filter finds everything. */
@@ -53,7 +56,7 @@ class OwnerOrderService {
 
 	@Transactional(readOnly = true)
 	OwnerOrder get(String code) {
-		return OwnerOrder.of(orders.findByCode(code).orElseThrow(ApiException::notFound));
+		return describe(orders.findByCode(code).orElseThrow(ApiException::notFound));
 	}
 
 	/**
@@ -72,6 +75,14 @@ class OwnerOrderService {
 			if (status == OrderStatus.CANCELLED && (!deliveryFailed || returnToStock)) {
 				returnToStock(order);
 			}
+			switch (status) {
+				case CONFIRMED -> emails.add(order, Kind.CONFIRMED);
+				case SHIPPED -> emails.add(order, Kind.SHIPPED);
+				case CANCELLED -> emails.add(order, Kind.CANCELLED);
+				default -> {
+					// The customer already has the books.
+				}
+			}
 		});
 	}
 
@@ -87,7 +98,11 @@ class OwnerOrderService {
 
 	@Transactional
 	OwnerOrder correctShipping(String code, ShippingInput input) {
-		return change(code, input.version(), order -> order.correctShipping(input.shippingCode(), input.carrier()));
+		return change(code, input.version(), order -> {
+			if (order.correctShipping(input.shippingCode(), input.carrier())) {
+				emails.addForNewShippingCode(order);
+			}
+		});
 	}
 
 	@Transactional
@@ -101,12 +116,16 @@ class OwnerOrderService {
 		Order order = orders.findAndLock(code).orElseThrow(ApiException::notFound);
 		if (order.getVersion() != version) {
 			throw new ApiException(HttpStatus.CONFLICT,
-					new ApiError("ORDER_CHANGED", List.of(), Map.of("order", OwnerOrder.of(order))));
+					new ApiError("ORDER_CHANGED", List.of(), Map.of("order", describe(order))));
 		}
 		change.accept(order);
 		// Raises the version now, so the answer contains the new one.
 		orders.flush();
-		return OwnerOrder.of(order);
+		return describe(order);
+	}
+
+	private OwnerOrder describe(Order order) {
+		return OwnerOrder.of(order, emails.of(order));
 	}
 
 	private void returnToStock(Order order) {

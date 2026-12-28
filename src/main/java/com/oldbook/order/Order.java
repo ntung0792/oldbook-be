@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import com.oldbook.common.ApiException;
@@ -187,13 +188,15 @@ class Order {
 		deliveryNote = input.deliveryNote();
 	}
 
-	/** Possible only while the order is on its way. */
-	void correctShipping(String shippingCode, String carrier) {
+	/** Possible only while the order is on its way. Returns false when nothing is different. */
+	boolean correctShipping(String shippingCode, String carrier) {
 		if (status != OrderStatus.SHIPPED) {
 			throw changeNotAllowed();
 		}
+		boolean different = !shippingCode.equals(this.shippingCode) || !Objects.equals(carrier, this.carrier);
 		this.shippingCode = shippingCode;
 		this.carrier = carrier;
+		return different;
 	}
 
 	/** Only the owner sees this note. It can be changed at any time. */
@@ -226,6 +229,10 @@ class Order {
 
 	int getSubtotal() {
 		return items.stream().mapToInt(item -> item.price() * item.quantity()).sum();
+	}
+
+	Long getId() {
+		return id;
 	}
 
 	int getVersion() {
