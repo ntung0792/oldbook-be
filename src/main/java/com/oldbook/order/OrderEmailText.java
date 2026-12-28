@@ -47,6 +47,14 @@ record OrderEmailText(String subject, String html, String plain) {
 					.paragraph("Đơn hàng " + code + ".")
 					.payment(order).button("Xem đơn hàng", storeUrl + "/tra-cuu").contact(store)
 					.build("Đơn " + code + " đang được giao");
+			case COMPLETED -> {
+				email.paragraph("Đơn hàng " + code + " đã hoàn thành. Cảm ơn bạn đã mua sách của tiệm.")
+						.books(order).payment(order).button("Xem đơn hàng", storeUrl + "/tra-cuu#" + code);
+				if (store.phone() != null) {
+					email.small("Sách có vấn đề? Gọi tiệm: " + store.phone());
+				}
+				yield email.build("Đơn " + code + " đã hoàn thành");
+			}
 			case CANCELLED -> {
 				email.paragraph("Đơn hàng " + code + " của bạn đã bị hủy.").books(order);
 				if (store.phone() != null) {

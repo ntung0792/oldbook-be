@@ -128,9 +128,12 @@ class OrderEmailsTest extends OrderTestBase {
 		emptyMailbox();
 
 		pay(code, 2);
-		change(code, 3, "COMPLETED", "").andExpect(status().isOk());
+		change(code, 3, "COMPLETED", "").andExpect(status().isOk())
+				.andExpect(jsonPath("$.emails[0].kind").value("COMPLETED"));
 		sender.sendWaiting();
-		assertThat(received()).isEmpty();
+		assertThat(received()).containsExactly(CUSTOMER + ": Đơn " + code + " đã hoàn thành");
+		assertThat(read(CUSTOMER, "Text")).contains("Tổng cộng: 130.000\u00a0₫", "Bạn đã thanh toán đơn này.",
+				"https://books.example.com/tra-cuu#" + code, "Gọi tiệm: 0900 000 000").doesNotContain("đổi hoặc hủy");
 	}
 
 	@Test
@@ -151,7 +154,12 @@ class OrderEmailsTest extends OrderTestBase {
 		change(code, 1, "SHIPPED", ",\"shippingCode\":\"VD-1\"");
 		change(code, 2, "CANCELLED", ",\"returnToStock\":true");
 		sender.sendWaiting();
-		assertThat(received()).hasSize(5);
+		String completed = code(place(withEmail()));
+		jdbc.sql("UPDATE orders SET status = 'SHIPPED', payment_status = 'PAID' WHERE code = :code")
+				.param("code", completed).update();
+		change(completed, 0, "COMPLETED", "").andExpect(status().isOk());
+		sender.sendWaiting();
+		assertThat(received()).hasSize(8);
 		for (Object id : messages()) {
 			String message = mailbox.get().uri("/message/" + id).retrieve().body(String.class);
 			assertThat(message).doesNotContain("Nguyễn", "Mẫu", "0900000123", "0900 000 123", "Bến Thành", "Gọi trước");

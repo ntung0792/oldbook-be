@@ -124,6 +124,14 @@ because the old website cannot ship orders any more. Copy the new `compose.yaml`
 you add their settings, see [Emails about orders](#emails-about-orders). After a rollback, the older server sends no
 emails. Emails that wait at that moment are sent if you update again within 24 hours.
 
+**The update that adds the email about completed orders** keeps all data. An older server that already sends emails does
+not know this one, and cannot open orders that have it. So right after a rollback to such a server, delete the records
+of these emails. The orders themselves do not change:
+
+```sh
+docker compose exec -T db psql -U oldbook -c "DELETE FROM order_email WHERE kind = 'COMPLETED'"
+```
+
 To roll back, put the old versions back in `.env` and run the same command. The older server also works with the newer
 database, unless the notes of an update say otherwise. In that case, restore the backup from step 1.
 
@@ -131,8 +139,8 @@ If `compose.yaml` or a script changed as well, copy the new files into the folde
 
 ## Emails about orders
 
-This is optional. With it, customers who enter an email address hear when their order is placed, confirmed, shipped or
-cancelled, and you hear about every new order. Without it, the checkout does not ask for an address.
+This is optional. With it, customers who enter an email address hear when their order is placed, confirmed, shipped,
+completed or cancelled, and you hear about every new order. Without it, the checkout does not ask for an address.
 
 **With Gmail**, for up to about 500 emails a day:
 
