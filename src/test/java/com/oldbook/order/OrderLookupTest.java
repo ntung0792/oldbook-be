@@ -89,48 +89,29 @@ class OrderLookupTest extends OrderTestBase {
 		String code = placeOrder("CASH_ON_DELIVERY");
 		for (String[] wrong : List.of(new String[] { code, "0900000124" }, new String[] { "AAAAAAAA", PHONE },
 				new String[] { "AAAAAAAA", "0900000124" }, new String[] { code, "not a phone number" },
-				new String[] { code, "." }, new String[] { "AAAAAAAA", "" })) {
+				new String[] { code, "." })) {
 			jdbc.sql("DELETE FROM attempt").update();
 			lookup(wrong[0], wrong[1]).andExpect(status().isNotFound())
 					.andExpect(content().json("{\"code\":\"NOT_FOUND\",\"fields\":[]}"));
 		}
 	}
 
-	/** The link in an email contains only the code. */
+	/** Also with a correct code, so knowing the code alone never shows an order. */
 	@Test
-	void showsNothingAboutTheRecipientWithoutThePhoneNumber(CapturedOutput output) throws Exception {
-		String code = placeOrder("BANK_TRANSFER");
-		for (String phone : List.of("", ",\"phone\":null", ",\"phone\":\" \"")) {
-			String answer = mvc.perform(post("/api/orders/lookup").with(csrf()).contentType(MediaType.APPLICATION_JSON)
-							.content("{\"code\":\"%s\"%s}".formatted(code, phone)))
-					.andExpect(status().isOk())
-					.andExpect(jsonPath("$.code").value(code))
-					.andExpect(jsonPath("$.items[0].title").value("Nhà giả kim"))
-					.andExpect(jsonPath("$.total").value(85000))
-					.andExpect(jsonPath("$.bank.accountHolder").value("NGUYEN THI MAU"))
-					.andExpect(jsonPath("$.recipientName").isEmpty())
-					.andExpect(jsonPath("$.phone").isEmpty())
-					.andExpect(jsonPath("$.address").isEmpty())
-					.andReturn().getResponse().getContentAsString();
-			assertThat(answer).doesNotContain("•", "123", "Hồ Chí Minh", "Bến Thành");
-		}
-		assertThat(output).doesNotContain(code);
-	}
-
-	@Test
-	void needsTheCode() throws Exception {
-		lookup(" ", PHONE).andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.fields[?(@.field=='code')].code").value("REQUIRED"));
-		assertThat(count("attempt")).isZero();
-	}
-
-	@Test
-	void limitsGuessesWithoutAPhoneNumber() throws Exception {
+	void needsBothValues() throws Exception {
 		String code = placeOrder("CASH_ON_DELIVERY");
-		for (int i = 0; i < 5; i++) {
-			lookup("AAAAAAAA", "").andExpect(status().isNotFound());
+		// Placing the order counts for another limit.
+		int attempts = count("attempt");
+		for (String input : List.of("{\"code\":\"%s\"}", "{\"code\":\"%s\",\"phone\":null}", "{\"code\":\"%s\",\"phone\":\" \"}")) {
+			mvc.perform(post("/api/orders/lookup").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+							.content(input.formatted(code)))
+					.andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.fields[0].field").value("phone"))
+					.andExpect(jsonPath("$.fields[0].code").value("REQUIRED"));
 		}
-		lookup(code, "").andExpect(status().isTooManyRequests());
+		lookup(" ", PHONE).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields[0].field").value("code"));
+		assertThat(count("attempt")).isEqualTo(attempts);
 	}
 
 	@Test
