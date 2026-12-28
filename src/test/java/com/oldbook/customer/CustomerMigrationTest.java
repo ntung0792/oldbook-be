@@ -61,6 +61,8 @@ class CustomerMigrationTest {
 
 		assertThat(jdbc.sql("SELECT name || ' ' || account_email FROM customer WHERE account_email IS NOT NULL")
 				.query(String.class).list()).containsExactly("both both@example.com");
+		// Being saved is no proof that an address belongs to the customer.
+		assertThat(jdbc.sql("SELECT count(verified_email) FROM customer").query(Integer.class).single()).isZero();
 	}
 
 	/** One order in each status. */

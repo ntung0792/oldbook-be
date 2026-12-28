@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -261,6 +262,24 @@ class CustomerAccountTest {
 				.doesNotContain("Bí Mật", PHONE, PASSWORD, "wrong password");
 		assertThat(jdbc.sql("SELECT visitor_id FROM attempt").query(String.class).list())
 				.hasSize(4).allSatisfy(value -> assertThat(value).hasSize(64).doesNotContain(PHONE));
+	}
+
+	/** Emails are off in this test, so nobody could verify an address or get a link. */
+	@Test
+	void offersNothingThatNeedsAnEmail() throws Exception {
+		Cookie customer = session(register("Nguyễn Thị Mẫu", "0900000123", "sách cũ hay"));
+		for (String[] request : new String[][] { { "/api/customer/password-reset", "{\"login\":\"0900000123\"}" },
+				{ "/api/customer/email-verification", "{}" } }) {
+			mvc.perform(post(request[0]).with(csrf()).cookie(customer).contentType(MediaType.APPLICATION_JSON)
+					.content(request[1])).andExpect(status().isNotFound());
+		}
+		mvc.perform(put("/api/customer/names").with(csrf()).cookie(customer).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"email\":\"a@example.com\",\"currentPassword\":\"sách cũ hay\"}"))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields[0].code").value("UNAVAILABLE"));
+		mvc.perform(post("/api/customer/account").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
+				{"name":"Mẫu","phone":"0900000456","email":"a@example.com","password":"sách cũ hay"}"""))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields[0].code").value("UNAVAILABLE"));
+		assertThat(customers()).isEqualTo(1);
 	}
 
 	private static String registration(String name, String phone, String password) {

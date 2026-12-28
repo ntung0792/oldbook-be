@@ -26,12 +26,15 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /** An account opens with its phone number, email address or nickname. */
 @IntegrationTest
+@TestPropertySource(properties = { "MAIL_HOST=localhost", "MAIL_FROM=tiem@example.com",
+		"STORE_URL=https://books.example.com/", "mail.check-every=PT1H" })
 class SignInNameTest {
 
 	private static final String PASSWORD = "sách cũ hay";
@@ -52,6 +55,7 @@ class SignInNameTest {
 		clear();
 		session = register("0900000123", " Mau@Example.com ", " Mot.Sach ")
 				.andExpect(status().isCreated()).andReturn().getResponse().getCookie("customer-access");
+		verifyEmail("mau@example.com");
 		jdbc.sql("DELETE FROM attempt").update();
 	}
 
@@ -109,8 +113,7 @@ class SignInNameTest {
 	}
 
 	@ParameterizedTest
-	@CsvSource({ "0900000123, , , phone, PHONE_TAKEN", "0900000456, MAU@example.com, , email, EMAIL_TAKEN",
-			"0900000456, , MOT.SACH, nickname, NICKNAME_TAKEN", "0900000456, no-address, , email, INVALID",
+	@CsvSource({ "0900000123, , , phone, PHONE_TAKEN", "0900000456, , MOT.SACH, nickname, NICKNAME_TAKEN", "0900000456, no-address, , email, INVALID",
 			"0900000456, 'a@example.com,b@example.com', , email, INVALID", "0900000456, , ab, nickname, LENGTH",
 			"0900000456, , 0900000789, nickname, INVALID", "0900000456, , a@example.com, nickname, INVALID",
 			"0900000456, , mọt sách, nickname, INVALID" })
@@ -143,8 +146,10 @@ class SignInNameTest {
 		signIn("mot.sach", PASSWORD).andExpect(status().isOk());
 
 		changeNames("New@example.com", null, PASSWORD).andExpect(status().isNoContent());
-		account(session).andExpect(jsonPath("$.email").value("new@example.com"))
+		account(session).andExpect(jsonPath("$.email").value("mau@example.com"))
+				.andExpect(jsonPath("$.pendingEmail").value("new@example.com"))
 				.andExpect(jsonPath("$.nickname").isEmpty());
+		verifyEmail("new@example.com");
 		signIn("new@example.com", PASSWORD).andExpect(status().isOk());
 		signIn("mot.sach", PASSWORD).andExpect(status().isUnauthorized());
 
@@ -161,15 +166,10 @@ class SignInNameTest {
 			changeNames(null, "mot.sach", PASSWORD).andExpect(status().isBadRequest())
 					.andExpect(jsonPath("$.fields[0].code").value("NICKNAME_TAKEN"));
 		}
-		changeNames("mau@example.com", null, PASSWORD).andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.fields[0].code").value("EMAIL_TAKEN"));
-		changeNames("mau@example.com", null, PASSWORD).andExpect(status().isTooManyRequests());
-	}
-
-	/** Emails are off in this test. */
-	@Test
-	void offersNoLinkForANewPasswordWithoutEmails() throws Exception {
-		send(post("/api/customer/password-reset"), "{\"login\":\"mot.sach\"}").andExpect(status().isNotFound());
+		// The answer does not say that an address is taken. Only an email to it does, see EmailVerificationTest.
+		changeNames("mau@example.com", null, PASSWORD).andExpect(status().isNoContent());
+		changeNames(null, "MOT.sach", PASSWORD).andExpect(status().isBadRequest());
+		changeNames(null, "mot.sach", PASSWORD).andExpect(status().isTooManyRequests());
 	}
 
 	@Test
@@ -185,6 +185,12 @@ class SignInNameTest {
 		register("0900000456", "mau@example.com", null);
 		changeNames(null, "secret-nickname", PASSWORD);
 		assertThat(output).doesNotContainIgnoringCase("secret-nickname").doesNotContain("mau@example.com");
+	}
+
+	private void verifyEmail(String email) {
+		jdbc.sql("UPDATE customer SET account_email = :email, verified_email = :email WHERE phone = '0900000123'")
+				.param("email", email).update();
+		jdbc.sql("DELETE FROM email_verification").update();
 	}
 
 	private long id() {

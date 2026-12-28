@@ -113,16 +113,31 @@ and attempt limits. The rules for changing an order are in `order/Order.java`. D
   Google has no phone number and no password, until the customer adds both and confirms that with Google
   (`POST /api/customer/password`). Then both ways open the same account.
 - With a password, an account opens with its phone number, email address or nickname. Each belongs to one account. Nobody
-  checks that the phone number or address belongs to the customer. When Google is linked, its address is used if the
-  account has none and no other account has it.
+  checks that the phone number belongs to the customer. When Google is linked, its address is used if the account has
+  none and no other account has it.
 - The owner cannot sign in with Google. While a temporary password is active, Google does not open the account either.
 - The tests use a Google of their own, see `FakeGoogle`. To try the real one, follow the deploy guide and start the
   server with `GOOGLE_CLIENT_ID` set.
 
+## How an email address is verified
+
+- A new address, at registration or in the account, waits in `email_verification`. It opens nothing, and a verified
+  address stays in use until the new one is verified. `EmailVerifications` sends the link in the background.
+- The link is `STORE_URL/xac-nhan-email#…`, with a secret like the one for a new password, see below. It works once, for
+  24 hours, and only while the customer is signed in to that account. So whoever gets the email because of a mistyped
+  address can do nothing with it.
+- `customer.verified_email` is the last verified address. The address of the account counts as verified while both are the
+  same. Addresses from before this check still open the account, but are not verified.
+- Google's address counts as verified, because the server checked Google's token and its `email_verified` claim. Signing
+  in with Google also verifies the same address in the account.
+- An address that another account uses cannot be verified. The answer does not say so. Only the email does.
+- Each account and each address gets at most 5 of these emails an hour.
+
 ## How a forgotten password is reset
 
 - `POST /api/customer/password-reset` takes a phone number, email address or nickname. The answer is always the same.
-  `PasswordResets` sends the link in the background to the address in the account, or else to Google's address.
+  `PasswordResets` sends the link in the background to the verified address of the account, or else to Google's address.
+  An address that is not verified never gets a link.
 - The link is `STORE_URL/dat-lai-mat-khau#…`. The part after `#` is a random secret that browsers do not send to the
   server. The database keeps only its hash. It works once, for 30 minutes, until the next request, or until the password,
   the email address or the nickname changes.
@@ -134,8 +149,9 @@ and attempt limits. The rules for changing an order are in `order/Order.java`. D
 - Placing an order or changing its status saves a row in `order_email` in the same transaction. A task sends the waiting
   rows every 5 seconds (`OrderEmailSender`), so nobody waits for the mail service and a restart loses nothing.
 - The row has no address and no text. Both come from the order when the email is sent, so a corrected address counts.
-- An order for an account without an email address gets the address of the linked Google account. An empty address
-  means that the customer wants no emails.
+- When the page did not ask for an address, the order gets one from the account: the verified address, one that is not
+  verified yet, or the one of the linked Google account. An empty address means that the customer
+  wants no emails.
 - After a failure it tries again with growing pauses, for up to 24 hours.
 - An empty `MAIL_HOST` turns emails off. This is the default, also for development.
 - The tests send to a mailbox in a container (Mailpit). No test sends a real email.

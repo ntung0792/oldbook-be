@@ -76,6 +76,8 @@ class PasswordResetTest {
 				{"name":"Nguyễn Thị Mẫu","phone":"%s","email":"%s","nickname":"mot.sach","password":"%s"}"""
 				.formatted(PHONE, EMAIL, PASSWORD)).andExpect(status().isCreated()).andReturn().getResponse()
 				.getCookie("customer-access");
+		jdbc.sql("DELETE FROM email_verification").update();
+		jdbc.sql("UPDATE customer SET account_email = :email, verified_email = :email").param("email", EMAIL).update();
 		forgetAttempts();
 	}
 
@@ -123,6 +125,19 @@ class PasswordResetTest {
 		resets.sendWaiting();
 		verify(mailer, never()).send(any(), any(), any());
 		request(" ").andExpect(status().isBadRequest()).andExpect(jsonPath("$.fields[0].field").value("login"));
+	}
+
+	/** The other address was not verified. Google's address was. */
+	@Test
+	void usesGooglesAddressWhenTheOtherIsNotVerified() throws Exception {
+		jdbc.sql("UPDATE customer SET verified_email = NULL").update();
+		jdbc.sql("""
+				INSERT INTO external_identity (provider, subject, customer_id, email)
+				SELECT 'GOOGLE', '111', id, 'google@example.com' FROM customer
+				""").update();
+		request(EMAIL).andExpect(status().isNoContent());
+		resets.sendWaiting();
+		verify(mailer).send(eq("google@example.com"), any(), any());
 	}
 
 	@Test

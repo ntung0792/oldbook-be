@@ -39,16 +39,18 @@ class AccountController {
 	/**
 	 * @param phone used to sign in. Missing when the account was created with Google. Then it has no password either.
 	 * @param email can be used to sign in, like the nickname
+	 * @param emailVerified whether links for a new password go to this address
+	 * @param pendingEmail replaces the other address as soon as the customer verifies it
 	 * @param contactPhone only for an account without the other number, and only when the customer saved one
 	 * @param address missing when the customer has not saved one
 	 * @param google missing when no Google account is linked
 	 */
-	record Account(@NotNull String name, String phone, String email, String nickname, String contactPhone,
-			Address address, GoogleLink google) {
+	record Account(@NotNull String name, String phone, String email, @NotNull Boolean emailVerified,
+			String pendingEmail, String nickname, String contactPhone, Address address, GoogleLink google) {
 
 		static Account of(Customer customer) {
-			return new Account(customer.name(), customer.phone(), customer.accountEmail(), customer.nickname(),
-					customer.contactPhone(),
+			return new Account(customer.name(), customer.phone(), customer.accountEmail(), customer.emailVerified(),
+					customer.pendingEmail(), customer.nickname(), customer.contactPhone(),
 					customer.province() == null ? null
 							: new Address(customer.province(), customer.ward(), customer.street()),
 					customer.googleLinked() ? new GoogleLink(customer.googleEmail()) : null);
@@ -129,15 +131,17 @@ class AccountController {
 	private final SignIns signIns;
 	private final GoogleProof googleProof;
 	private final GoogleAccounts googleAccounts;
+	private final EmailVerifications verifications;
 
 	AccountController(CustomerService customers, AttemptLimiter limiter, VisitorId visitorId, SignIns signIns,
-			GoogleProof googleProof, GoogleAccounts googleAccounts) {
+			GoogleProof googleProof, GoogleAccounts googleAccounts, EmailVerifications verifications) {
 		this.customers = customers;
 		this.limiter = limiter;
 		this.visitorId = visitorId;
 		this.signIns = signIns;
 		this.googleProof = googleProof;
 		this.googleAccounts = googleAccounts;
+		this.verifications = verifications;
 	}
 
 	@GetMapping("/account")
@@ -171,17 +175,19 @@ class AccountController {
 		});
 	}
 
-	/** Changes the email address and the nickname used to sign in. */
+	/** Changes the email address and the nickname used to sign in. A new address counts only after it is verified. */
 	@PutMapping("/names")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void changeNames(@Valid @RequestBody NamesChange input, @AuthenticationPrincipal CurrentLogin login,
 			HttpServletRequest request) {
 		long id = CurrentLogin.customerId(login);
-		// A taken name counts as a failure, for the same reason as above.
-		limitFailures(request, () -> {
-			customers.checkCurrentPassword(id, input.currentPassword());
-			customers.changeNames(id, input.email(), input.nickname());
-		});
+		limitFailures(request, () -> customers.checkCurrentPassword(id, input.currentPassword()));
+		if (customers.isNewEmail(id, input.email())) {
+			verifications.requireOn();
+			customers.countVerification(id, input.email());
+		}
+		// A taken nickname counts as a failure, for the same reason as above.
+		limitFailures(request, () -> customers.changeNames(id, input.email(), input.nickname()));
 	}
 
 	/** Lets a customer who only used Google also sign in with a phone number and a password. */
@@ -198,7 +204,7 @@ class AccountController {
 		// A number that is taken counts as a failure here, too.
 		limitFailures(request, () -> customers.createPassword(id, user.subject(), input.phone(), input.newPassword()));
 		googleProof.finish(response);
-		customers.useGoogleEmail(id);
+		customers.useGoogleEmail(id, true);
 	}
 
 	/** Signs the customer out everywhere and starts a new login here. */

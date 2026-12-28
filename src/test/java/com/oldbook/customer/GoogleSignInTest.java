@@ -411,8 +411,9 @@ class GoogleSignInTest {
 	@Test
 	void keepsAnEmailAddressWithTheAccountThatHasItAlready() throws Exception {
 		send(post("/api/customer/account"), """
-				{"name":"Khác","phone":"0900000456","email":"111@example.com","password":"sách cũ hay"}""")
+				{"name":"Khác","phone":"0900000456","password":"sách cũ hay"}""")
 				.andExpect(status().isCreated());
+		jdbc.sql("UPDATE customer SET account_email = '111@example.com'").update();
 		MockHttpServletResponse google = signIn(token("111")).andReturn().getResponse();
 		assertThat(count("customer")).isEqualTo(2);
 		browser = openButton();
@@ -425,7 +426,47 @@ class GoogleSignInTest {
 	void addsGooglesEmailAddressWhenLinking() throws Exception {
 		Cookie customer = register();
 		link(customer, PASSWORD, token("111")).andExpect(status().isNoContent());
-		send(get("/api/customer/account"), "", customer).andExpect(jsonPath("$.email").value("111@example.com"));
+		send(get("/api/customer/account"), "", customer).andExpect(jsonPath("$.email").value("111@example.com"))
+				.andExpect(jsonPath("$.emailVerified").value(true));
+	}
+
+	/** This helps accounts from before addresses were verified. */
+	@Test
+	void verifiesTheSameAddressWhenSigningInWithGoogle() throws Exception {
+		Cookie customer = register();
+		link(customer, PASSWORD, token("111"));
+		jdbc.sql("UPDATE customer SET verified_email = NULL").update();
+		browser = openButton();
+		signIn(token("111", claims -> claims.put("email_verified", false))).andExpect(status().isOk());
+		send(get("/api/customer/account"), "", customer).andExpect(jsonPath("$.emailVerified").value(false));
+
+		browser = openButton();
+		signIn(token("111")).andExpect(status().isOk());
+		send(get("/api/customer/account"), "", customer).andExpect(jsonPath("$.emailVerified").value(true));
+	}
+
+	@Test
+	void takesOnlyTheAddressThatTheCustomerChose() throws Exception {
+		Cookie customer = register();
+		link(customer, PASSWORD, token("111"));
+		// Removed by the customer.
+		jdbc.sql("UPDATE customer SET account_email = NULL, verified_email = NULL").update();
+		browser = openButton();
+		signIn(token("111"));
+		send(get("/api/customer/account"), "", customer).andExpect(jsonPath("$.email").isEmpty());
+
+		jdbc.sql("UPDATE customer SET account_email = 'own@example.com', verified_email = 'own@example.com'").update();
+		browser = openButton();
+		signIn(token("111"));
+		send(get("/api/customer/account"), "", customer).andExpect(jsonPath("$.email").value("own@example.com"));
+
+		// Entered by the customer, and still waiting.
+		jdbc.sql("INSERT INTO email_verification (customer_id, address) SELECT id, '111@example.com' FROM customer")
+				.update();
+		browser = openButton();
+		signIn(token("111"));
+		send(get("/api/customer/account"), "", customer).andExpect(jsonPath("$.email").value("111@example.com"))
+				.andExpect(jsonPath("$.emailVerified").value(true)).andExpect(jsonPath("$.pendingEmail").isEmpty());
 	}
 
 	@Test

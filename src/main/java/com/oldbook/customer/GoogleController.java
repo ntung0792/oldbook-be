@@ -78,6 +78,8 @@ class GoogleController {
 		long id = accounts.find(user).orElseGet(() -> create(user, request));
 		signIns.start(Person.customer(id), () -> accounts.confirm(id, user), response);
 		proof.finish(response);
+		// Google just verified the address. This also helps accounts from before addresses were verified.
+		customers.useGoogleEmail(id, false);
 		return new CustomerSession(true, false);
 	}
 
@@ -101,7 +103,7 @@ class GoogleController {
 		String checkedHash = checkPassword(id, input.currentPassword(), request);
 		accounts.link(id, checkedHash, proof.check(input.credential(), request));
 		proof.finish(response);
-		customers.useGoogleEmail(id);
+		customers.useGoogleEmail(id, true);
 	}
 
 	/** Signs the customer out everywhere and starts a new login here. Works while Google sign-in is off, too. */
