@@ -57,7 +57,11 @@ final class OrderEmailText {
 				yield email.build("Đơn " + code + " đã hoàn thành");
 			}
 			case CANCELLED -> {
-				email.paragraph("Đơn hàng " + code + " của bạn đã bị hủy.").books(order);
+				email.paragraph("Đơn hàng " + code + " của bạn đã bị hủy.");
+				if (order.getCancelReason() != null) {
+					email.paragraph("Lý do: " + order.getCancelReason());
+				}
+				email.books(order);
 				if (store.phone() != null) {
 					email.paragraph("Nếu bạn đã thanh toán hoặc cần hỗ trợ, hãy gọi tiệm: " + store.phone());
 				}

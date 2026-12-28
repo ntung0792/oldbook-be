@@ -145,10 +145,11 @@ class OrderEmailsTest extends OrderTestBase {
 		String code = code(place(withEmail()));
 		sender.sendWaiting();
 		emptyMailbox();
-		change(code, 0, "CANCELLED", "").andExpect(status().isOk());
+		change(code, 0, "CANCELLED", ",\"cancelReason\":\"Sách bị <hỏng>\"").andExpect(status().isOk());
 		sender.sendWaiting();
 		assertThat(received()).containsExactly(CUSTOMER + ": Đơn " + code + " đã bị hủy");
-		assertThat(read(CUSTOMER, "Text")).contains("hãy gọi tiệm: 0900 000 000");
+		assertThat(read(CUSTOMER, "Text")).contains("Lý do: Sách bị <hỏng>", "hãy gọi tiệm: 0900 000 000");
+		assertThat(read(CUSTOMER, "HTML")).contains("Lý do: Sách bị &lt;hỏng&gt;");
 	}
 
 	@Test
@@ -156,7 +157,7 @@ class OrderEmailsTest extends OrderTestBase {
 		String code = code(place(withEmail().with("deliveryNote", "\"Gọi trước\"")));
 		change(code, 0, "CONFIRMED", "");
 		change(code, 1, "SHIPPED", ",\"shippingCode\":\"VD-1\"");
-		change(code, 2, "CANCELLED", ",\"returnToStock\":true");
+		change(code, 2, "CANCELLED", ",\"returnToStock\":true,\"cancelReason\":\"Hết sách\"").andExpect(status().isOk());
 		sender.sendWaiting();
 		String completed = code(place(withEmail()));
 		jdbc.sql("UPDATE orders SET status = 'SHIPPED', payment_status = 'PAID' WHERE code = :code")

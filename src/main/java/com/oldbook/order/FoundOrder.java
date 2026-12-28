@@ -19,7 +19,7 @@ record FoundOrder(@NotNull String code, @NotNull Instant placedAt, @NotNull Orde
 		@NotNull PaymentStatus paymentStatus, @NotNull PaymentMethod paymentMethod, @NotNull List<OrderedBook> items,
 		@NotNull Integer subtotal, @NotNull Integer deliveryFee, @NotNull Integer total,
 		@NotNull String recipientName, @NotNull String phone, @NotNull String address, BankDetails bank,
-		String shippingCode, String carrier) {
+		String shippingCode, String carrier, String cancelReason) {
 
 	private static final String DOT = "•";
 
@@ -28,7 +28,7 @@ record FoundOrder(@NotNull String code, @NotNull Instant placedAt, @NotNull Orde
 				order.getPaymentMethod(), OrderedBook.listOf(order), order.getSubtotal(), order.getDeliveryFee(),
 				order.getTotal(), hideName(order.getRecipientName()), hidePhone(order.getPhone()),
 				DOT.repeat(6) + ", " + order.getProvince(), order.awaitsTransfer() ? storeAccount : null,
-				order.getShippingCode(), order.getCarrier());
+				order.getShippingCode(), order.getCarrier(), order.getCancelReason());
 	}
 
 	/** "Nguyễn Thị Mẫu" becomes "N••••• T•• M••". */
