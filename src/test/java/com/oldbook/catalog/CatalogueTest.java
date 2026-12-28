@@ -93,8 +93,40 @@ class CatalogueTest {
 		list("?minPrice=60000").andExpect(jsonPath("$.books").isEmpty()).andExpect(jsonPath("$.total").value(0));
 	}
 
+	@Test
+	void sortsTitlesByTheVietnameseAlphabet() throws Exception {
+		for (String title : new String[] { "Đất rừng", "dế mèn", "Ăn mày", "Ánh sáng", "Bến quê", "Em", "An" }) {
+			book(title).save();
+		}
+		expectTitles("sort=TITLE_ASC", "An", "Ánh sáng", "Ăn mày", "Bến quê", "dế mèn", "Đất rừng", "Em");
+		expectTitles("sort=TITLE_DESC", "Em", "Đất rừng", "dế mèn", "Bến quê", "Ăn mày", "Ánh sáng", "An");
+	}
+
+	@Test
+	void sortsByPriceTogetherWithSearchAndFilters() throws Exception {
+		book("Sách A").price(30000).save();
+		book("Sách B").price(20000).save();
+		book("Sách C").price(30000).save();
+		book("Truyện D").price(10000).save();
+
+		// With the same price, the newest book is first.
+		expectTitles("q=sach&sort=PRICE_ASC", "Sách B", "Sách C", "Sách A");
+		expectTitles("q=sach&sort=PRICE_DESC", "Sách C", "Sách A", "Sách B");
+		expectTitles("minPrice=20000&sort=NEWEST", "Sách C", "Sách B", "Sách A");
+	}
+
+	@Test
+	void showsEveryBookOnceWhenPricesAreEqual() throws Exception {
+		for (int i = 1; i <= 14; i++) {
+			book("Sách " + i).save();
+		}
+		list("?sort=PRICE_ASC").andExpect(jsonPath("$.books[0].title").value("Sách 14"))
+				.andExpect(jsonPath("$.books[11].title").value("Sách 3"));
+		expectTitles("sort=PRICE_ASC&page=2", "Sách 2", "Sách 1");
+	}
+
 	@ParameterizedTest
-	@CsvSource({ "condition=NEW", "page=0", "minPrice=abc", "category=x" })
+	@CsvSource({ "condition=NEW", "page=0", "minPrice=abc", "category=x", "sort=title" })
 	void refusesInvalidFilters(String query) throws Exception {
 		mvc.perform(get("/api/books?" + query)).andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("INVALID_INPUT"));
@@ -183,7 +215,7 @@ class CatalogueTest {
 		jdbc.sql("INSERT INTO book_photo (id, book_id, position) SELECT gen_random_uuid(), id, 0 FROM book").update();
 		list("?q=warm-up");
 		for (String query : new String[] { "", "?q=nguyen van 4999", "?q=van&condition=GOOD&minPrice=2000&page=300",
-				"?q=khong co" }) {
+				"?q=khong co", "?sort=TITLE_ASC&page=300", "?q=van&sort=PRICE_DESC" }) {
 			long start = System.nanoTime();
 			list(query);
 			long millis = (System.nanoTime() - start) / 1_000_000;

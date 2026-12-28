@@ -77,8 +77,9 @@ class CatalogueController {
 			@RequestParam(defaultValue = "") List<BookCondition> condition,
 			@RequestParam(defaultValue = "0") int minPrice,
 			@RequestParam(defaultValue = "" + Integer.MAX_VALUE) int maxPrice,
+			@RequestParam(defaultValue = "NEWEST") BookSort sort,
 			@RequestParam(defaultValue = "1") @Min(1) @Max(100_000) int page) {
-		return catalogue.search(new Filter(q, category, condition, minPrice, maxPrice), page);
+		return catalogue.search(new Filter(q, category, condition, minPrice, maxPrice), sort, page);
 	}
 
 	@GetMapping("/books/{id}")
