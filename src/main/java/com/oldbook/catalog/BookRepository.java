@@ -17,6 +17,9 @@ public interface BookRepository extends JpaRepository<Book, Long> {
 	@Query("select b from Book b where b.searchText like :pattern escape '!'")
 	Page<Book> search(String pattern, Pageable page);
 
+	@Query("select b.id from Book b where b.searchText like :pattern escape '!'")
+	List<Long> findIds(String pattern);
+
 	/** Books that customers can buy now. */
 	@Query("""
 			select b from Book b

@@ -1,5 +1,6 @@
 package com.oldbook.order;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -44,6 +45,8 @@ interface OrderRepository extends JpaRepository<Order, Long> {
 	/**
 	 * Orders whose code or phone number contains the text.
 	 *
+	 * @param from the first moment to include
+	 * @param before the first moment to leave out
 	 * @param customerId missing to search the orders of everyone
 	 */
 	@Query("""
@@ -51,10 +54,11 @@ interface OrderRepository extends JpaRepository<Order, Long> {
 			where (locate(:code, o.code) > 0 or locate(:phone, o.phone) > 0)
 			  and o.status in :statuses
 			  and o.paymentStatus in :payments
+			  and o.createdAt >= :from and o.createdAt < :before
 			  and (:customerId is null or o.customerId = :customerId)
 			""")
 	Page<Order> search(String code, String phone, Collection<OrderStatus> statuses,
-			Collection<PaymentStatus> payments, Long customerId, Pageable page);
+			Collection<PaymentStatus> payments, Instant from, Instant before, Long customerId, Pageable page);
 
 	int countByStatus(OrderStatus status);
 }

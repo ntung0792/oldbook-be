@@ -71,9 +71,7 @@ public class PhotoService {
 	/** Gives a book exactly these photos, in this order. Photos it no longer uses are deleted later. */
 	@Transactional
 	public void attach(long bookId, List<UUID> photoIds) {
-		// The new time gives removed photos another day, because an open page may still show them.
-		jdbc.sql("UPDATE book_photo SET book_id = NULL, position = NULL, created_at = now() WHERE book_id = :book")
-				.param("book", bookId).update();
+		release(List.of(bookId));
 		for (int position = 0; position < photoIds.size(); position++) {
 			int attached = jdbc.sql("""
 					UPDATE book_photo SET book_id = :book, position = :position WHERE id = :id AND book_id IS NULL
@@ -87,6 +85,17 @@ public class PhotoService {
 				throw ApiException.invalid("photoIds", "INVALID");
 			}
 		}
+	}
+
+	/** Takes all photos away from these books. The photos are deleted later. */
+	@Transactional
+	public void release(Collection<Long> bookIds) {
+		if (bookIds.isEmpty()) {
+			return;
+		}
+		// The new time gives the photos another day, because an open page may still show them.
+		jdbc.sql("UPDATE book_photo SET book_id = NULL, position = NULL, created_at = now() WHERE book_id IN (:books)")
+				.param("books", bookIds).update();
 	}
 
 	@Scheduled(fixedDelayString = "PT1H")

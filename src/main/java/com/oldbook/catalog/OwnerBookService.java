@@ -1,5 +1,6 @@
 package com.oldbook.catalog;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -73,6 +74,21 @@ class OwnerBookService {
 		if (books.setVisible(id, visible) == 0) {
 			throw ApiException.notFound();
 		}
+	}
+
+	/** Books that are already gone are skipped. */
+	@Transactional
+	void delete(Collection<Long> ids) {
+		// Waits for orders that are being placed with these books.
+		List<Book> found = books.findAndLockAll(ids);
+		photos.release(found.stream().map(Book::getId).toList());
+		books.deleteAllInBatch(found);
+	}
+
+	/** Deletes every book that the search with this text finds. An empty text finds all books. */
+	@Transactional
+	void deleteFound(String text) {
+		delete(books.findIds(Text.searchPattern(text)));
 	}
 
 	private long save(Book book, BookInput input) {

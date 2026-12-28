@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.oldbook.catalog.OwnerBookService.BookWithPhotos;
+import com.oldbook.common.ApiException;
 import com.oldbook.photo.Photo;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -49,6 +50,14 @@ class OwnerBookController {
 	record Visibility(@NotNull Boolean visible) {
 	}
 
+	/**
+	 * Either the chosen books, or all books that a search finds.
+	 *
+	 * @param allFound the search text. An empty one finds every book.
+	 */
+	record BookDeletion(@Size(min = 1, max = 100) List<@NotNull Long> ids, @Size(max = 200) String allFound) {
+	}
+
 	private final OwnerBookService books;
 
 	OwnerBookController(OwnerBookService books) {
@@ -89,6 +98,21 @@ class OwnerBookController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void setVisible(@PathVariable long id, @Valid @RequestBody Visibility input) {
 		books.setVisible(id, input.visible());
+	}
+
+	/** Deleted books cannot be restored. Orders that contain them do not change. */
+	@PostMapping("/deletion")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void delete(@Valid @RequestBody BookDeletion input) {
+		if ((input.ids() == null) == (input.allFound() == null)) {
+			throw ApiException.invalid("ids", input.ids() == null ? "REQUIRED" : "INVALID");
+		}
+		if (input.ids() != null) {
+			books.delete(input.ids());
+		}
+		else {
+			books.deleteFound(input.allFound());
+		}
 	}
 
 	private static OwnerBookRow row(BookWithPhotos found) {

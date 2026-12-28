@@ -95,6 +95,24 @@ class OwnerOrdersTest extends OrderTestBase {
 	}
 
 	@Test
+	void processesAnOrderWhoseBookWasDeleted() throws Exception {
+		long deleted = book("A", 50000, 1);
+		long kept = book("B", 40000, 4);
+		String cancelled = code(place(order(deleted, 1, 50000, kept, 3, 40000)));
+		String before = send("GET", "/" + cancelled, null).andReturn().getResponse().getContentAsString();
+		mvc.perform(MockMvcRequestBuilders.post("/api/admin/books/deletion").with(user("owner").roles("OWNER"))
+				.with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"ids\":[%d]}".formatted(deleted)))
+				.andExpect(status().isNoContent());
+
+		assertThat(send("GET", "/" + cancelled, null).andReturn().getResponse().getContentAsString()).isEqualTo(before);
+		lookup(cancelled, "0900000123").andExpect(status().isOk()).andExpect(jsonPath("$.items").value(hasSize(2)));
+		place(order(deleted, 1, 50000)).andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("BOOK_UNAVAILABLE"));
+		changeStatus(cancelled, 0, "CANCELLED", null).andExpect(status().isOk());
+		assertThat(quantity(kept)).isEqualTo(4);
+	}
+
+	@Test
 	void letsTheOwnerDecideAboutTheCopiesAfterAFailedDelivery() throws Exception {
 		long book = book("A", 50000, 5);
 		String code = placeOrder(book, 2, new State(CASH, "SHIPPED", "UNPAID"));
@@ -362,6 +380,42 @@ class OwnerOrdersTest extends OrderTestBase {
 		send("GET", "/" + first, null).andExpect(status().isOk());
 		assertThat(output).contains("POST /api/admin/orders/search 200", "GET /api/admin/orders/{code} 200")
 				.doesNotContain("0900000123", "0911222333", first);
+	}
+
+	@Test
+	void findsOrdersByDayInVietnameseTime() throws Exception {
+		long book = book("A", 50000, 20);
+		String early = placeOrder(book, 1, new State(CASH, "NEW", "UNPAID"));
+		String late = placeOrder(book, 1, new State(CASH, "NEW", "UNPAID"));
+		// The first and the last moment of 5 March in Vietnam.
+		setTime(early, "2026-03-04T17:00:00Z");
+		setTime(late, "2026-03-05T16:59:59.999999Z");
+
+		between("\"2026-03-05\"", "\"2026-03-05\"").andExpect(jsonPath("$.orders[*].code").value(contains(late, early)));
+		between("\"2026-03-06\"", "null").andExpect(jsonPath("$.total").value(0));
+		between("null", "\"2026-03-04\"").andExpect(jsonPath("$.total").value(0));
+		between("\"2026-03-05\"", "null").andExpect(jsonPath("$.total").value(2));
+		between("null", "\"2026-03-05\"").andExpect(jsonPath("$.total").value(2));
+
+		setTime(early, "2026-03-04T16:59:59Z");
+		setTime(late, "2026-03-05T17:00:00Z");
+		between("\"2026-03-05\"", "\"2026-03-05\"").andExpect(jsonPath("$.total").value(0));
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "2026-03-06, 2026-03-05", "2026-03-06, +10000-01-01", "+10000-01-01, 2026-03-05", "2026-02-30, 2026-03-05",
+			"5/3/2026, 2026-03-05" })
+	void refusesDaysThatMakeNoSense(String from, String to) throws Exception {
+		between('"' + from + '"', '"' + to + '"').andExpect(status().isBadRequest());
+	}
+
+	private void setTime(String code, String time) {
+		jdbc.sql("UPDATE orders SET created_at = :time::timestamptz WHERE code = :code").param("time", time)
+				.param("code", code).update();
+	}
+
+	private ResultActions between(String from, String to) throws Exception {
+		return send("POST", "/search", "{\"from\":%s,\"to\":%s,\"page\":1}".formatted(from, to));
 	}
 
 	@Test
