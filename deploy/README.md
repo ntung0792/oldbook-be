@@ -14,6 +14,7 @@ the data differ. Run every command in the folder of the installation, unless a s
 - [When a customer deletes the account](#when-a-customer-deletes-the-account)
 - [Back up and restore](#back-up-and-restore)
 - [Protect the server](#protect-the-server)
+- [Alerts and regular checks](#alerts-and-regular-checks)
 - [Memory](#memory)
 
 ## Build the images
@@ -249,7 +250,8 @@ docker compose exec db psql -U oldbook -c "DELETE FROM customer WHERE phone = '0
 ## Back up and restore
 
 **Back up.** `./backup.sh` saves the database and all photos in a new folder under `backups/`. The store stays open.
-Backups older than 14 days are deleted. To keep them longer, set `KEEP_DAYS`. For a daily backup at 02:00, add this
+The script reads both files again before it finishes. If something fails, the folder keeps the name `.unfinished` and must
+not be used. Backups older than 14 days are deleted. To keep them longer, set `KEEP_DAYS`. For a daily backup at 02:00, add this
 to `crontab -e`:
 
 ```
@@ -278,7 +280,9 @@ of `.env` in a password manager, because the backup does not contain it.
 
 3. Sign in with the username and password from the time of the backup. Check the newest orders and some photos.
 
-Try this once before you open the store to customers, and again from time to time.
+Try this once before you open the store to customers, and then every 3 months, on your own computer. Leave the mail
+settings empty, so no customer gets an email. Delete this installation afterwards with `docker compose down --volumes`
+**in its own folder**, and then the folder, because both contain customers' data.
 
 ## Protect the server
 
@@ -294,9 +298,69 @@ These steps are for Ubuntu.
 - Every month: install the remaining updates, restart the server, check free disk space with `df -h`, update the
   database and web server images (`docker compose pull db`, and build the website again with `--pull`), and look at the
   last backup.
-- To check the store from outside, use a free uptime service on `https://your-address/api/health`.
+- To hear about problems by email, set up the [alerts](#alerts-and-regular-checks).
 
-`docker compose logs api` shows errors. The logs contain no personal details.
+## Alerts and regular checks
+
+The store does not send these alerts itself, because a server that is off cannot report anything. Two outside services
+do it for free: DigitalOcean, and [Healthchecks.io](https://healthchecks.io) for the backup. **Without this setup, no
+alert reaches you.** It needs a server with a public address, so there is nothing to set up on your own computer.
+
+### Set up
+
+1. In DigitalOcean's panel, create one uptime check for `https://your-address/api/health`. Add an alert for "down" after
+   5 minutes, and one for the certificate at 7 days.
+2. Turn on DigitalOcean's metrics for the server. Add an alert for disk above 85%, and one for memory above 90% for
+   15 minutes.
+3. Create one check at Healthchecks.io: every day at 02:00, in the time zone of the server (`timedatectl` shows it), with
+   a grace time of 2 hours. Copy its address, which contains a secret ID. Keep it only on the server.
+4. Replace the line of the daily backup in `crontab -e`. It then also sends the result, 0 for success:
+
+   ```
+   0 2 * * * /opt/oldbook/backup.sh > /opt/oldbook/backup.log 2>&1; curl -fsS -m 10 --retry 5 -o /dev/null "https://hc-ping.com/your-secret-id/$?"
+   ```
+
+5. Try the alerts before you open the store: stop the database for 10 minutes with `docker compose stop db`, run the line
+   from `crontab` once with the store open and once with the database stopped, and leave out one night's backup. Each
+   problem has to arrive as an email.
+
+### What to do
+
+| Email | What to do |
+|---|---|
+| Store unreachable | See the steps below |
+| Disk above 85% | `docker system df` shows what uses the space. `docker image prune -a` deletes images that no container uses, also the one for going back a version. Look at `backups/` as well. If that is not enough, get a larger disk |
+| Memory above 90% | `docker stats --no-stream` shows the largest part. Restart it, for example `docker compose restart api`. If this happens often, take a server with 4 GB |
+| Backup failed or missing | Read `backup.log`, solve the cause and run `./backup.sh`. If the server was off, check that `cron` runs again |
+| Certificate expires soon | `docker compose logs web`. Usually the domain or port 80 cannot be reached |
+
+When the store cannot be reached:
+
+1. Open it yourself. If it works, look again later.
+2. If you cannot connect to the server, look at it in DigitalOcean's panel and restart it there.
+3. `docker compose ps` shows which part is stopped or unhealthy. Read its last lines, for example
+   `docker compose logs --tail 100 api`.
+4. Check the disk with `df -h`. A full disk often stops the database.
+5. Restart the part, for example `docker compose restart api`. If the problem began right after an update,
+   [roll back](#update-and-roll-back).
+6. Only if the data is damaged, [restore](#back-up-and-restore) the newest backup into a new installation.
+
+### Look into the logs
+
+The logs contain no personal details.
+
+```sh
+docker compose logs --since 24h api | grep -E "ERROR|WARN"              # Problems of the last day
+docker compose logs --since 24h api | grep -E " 5[0-9][0-9] [0-9]+ms"   # Failed requests
+docker compose logs --since 7d api | grep "was not sent"                # Emails that failed
+docker compose logs --tail 100 db                                       # The database
+```
+
+### Every month
+
+Together with the updates, about 10 minutes: look at the curves for memory and disk in DigitalOcean's panel, look for
+failed emails, and check that the copy of the backups on your other computer is from the last days. No alert covers failed
+emails and that copy.
 
 ## Memory
 
