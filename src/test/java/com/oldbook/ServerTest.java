@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -23,6 +25,13 @@ class ServerTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.status").value("UP"))
 				.andExpect(jsonPath("$.components").doesNotExist());
+	}
+
+	/** They would say UP even without a database. */
+	@ParameterizedTest
+	@ValueSource(strings = { "liveness", "readiness" })
+	void hasOnlyOneHealthAddress(String name) throws Exception {
+		mvc.perform(get("/api/health/" + name)).andExpect(status().isNotFound());
 	}
 
 	@Test

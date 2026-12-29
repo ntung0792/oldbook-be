@@ -6,6 +6,8 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     hikari:
+      # When the database is away, the health check and the pages say so after 5 seconds instead of 30.
+      connection-timeout: 5000
       data-source-properties:
         # Database error details can contain personal data, so they stay out of exceptions and logs.
         logServerErrorDetail: false
@@ -68,6 +70,8 @@ server:
 secure-cookies: true
 
 management:
+  # Only /api/health remains. The extra addresses say UP even without a database.
+  endpoint.health.probes.enabled: false
   endpoints:
     web:
       base-path: /api
