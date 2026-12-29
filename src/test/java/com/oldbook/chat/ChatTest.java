@@ -1,0 +1,347 @@
+package com.oldbook.chat;
+
+import static com.oldbook.Csrf.csrf;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasLength;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
+
+import com.oldbook.IntegrationTest;
+import com.oldbook.chat.FakeAi.Response;
+import com.zaxxer.hikari.HikariDataSource;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import tools.jackson.databind.JsonNode;
+
+/** Questions to the AI assistant, answered by a server on this computer instead of the real AI. */
+@IntegrationTest
+@ExtendWith(OutputCaptureExtension.class)
+class ChatTest {
+
+	private static final FakeAi AI = new FakeAi();
+
+	@DynamicPropertySource
+	static void settings(DynamicPropertyRegistry registry) {
+		registry.add("chat.key", () -> "test-ai-key");
+		registry.add("chat.url", AI::url);
+		registry.add("chat.timeout", () -> "PT3S");
+	}
+
+	@Autowired
+	MockMvc mvc;
+
+	@Autowired
+	JdbcClient jdbc;
+
+	@Autowired
+	HikariDataSource connections;
+
+	@BeforeEach
+	void prepare() {
+		clear();
+		AI.reset();
+		jdbc.sql("INSERT INTO category (name) VALUES ('Văn học')").update();
+	}
+
+	@AfterEach
+	void clear() {
+		jdbc.sql("DELETE FROM attempt").update();
+		jdbc.sql("DELETE FROM book_photo").update();
+		jdbc.sql("DELETE FROM book").update();
+		jdbc.sql("DELETE FROM category").update();
+		jdbc.sql("""
+				UPDATE store_setting SET name = DEFAULT, address = NULL, phone = NULL, email = NULL, delivery_fee = NULL,
+				    bank_name = NULL, bank_account_number = NULL, bank_account_holder = NULL, bank_qr_code = NULL,
+				    policies = NULL
+				""").update();
+	}
+
+	@Test
+	void answersWithCardsFromTheDatabase() throws Exception {
+		long first = book("Mắt biếc", 50000, 1, true);
+		long second = book("Số đỏ", 30000, 2, true);
+		AI.answers(" Tiệm có hai cuốn này. ", second, first);
+		ask("Có sách gì hay?").andExpect(status().isOk())
+				.andExpect(jsonPath("$.answer").value("Tiệm có hai cuốn này."))
+				.andExpect(jsonPath("$.books[*].title").value(contains("Số đỏ", "Mắt biếc")))
+				.andExpect(jsonPath("$.books[0].price").value(30000))
+				.andExpect(jsonPath("$.books[0].condition").value("GOOD"))
+				.andExpect(jsonPath("$.books[0].coverUrl").isNotEmpty());
+
+		assertThat(AI.keys).containsExactly("Bearer test-ai-key");
+		JsonNode request = AI.requests.getFirst();
+		assertThat(request.path("model").asString()).isEqualTo("gpt-6-luna");
+		assertThat(request.path("store").asBoolean(true)).isFalse();
+		assertThat(request.path("text").path("format").path("strict").asBoolean()).isTrue();
+		assertThat(AI.instructions()).contains("| Mắt biếc | tác giả: Tác giả | danh mục: Văn học | giá: 50.000 ₫"
+				+ " | còn 1 cuốn | tình trạng: Tốt", "Đây là toàn bộ sách đang bán.");
+	}
+
+	@Test
+	void showsNoBookThatTheAiInventedOrRepeated() throws Exception {
+		long real = book("Có thật", 50000, 1, true);
+		long hidden = book("Đang ẩn", 50000, 1, false);
+		AI.answers("Đây nhé", 999_999L, hidden, real, real, -1L);
+		ask("Có sách gì?").andExpect(jsonPath("$.books[*].id").value(contains((int) real)));
+	}
+
+	@Test
+	void showsNoCardForABookSoldWhileTheAiWasThinking() throws Exception {
+		long id = book("Bán mất rồi", 50000, 1, true);
+		AI.does(() -> {
+			jdbc.sql("UPDATE book SET quantity = 0").update();
+			return FakeAi.reply("Còn một cuốn", id);
+		});
+		ask("Còn không?").andExpect(status().isOk()).andExpect(jsonPath("$.books").isEmpty());
+	}
+
+	@Test
+	void neverTellsTheAiAboutHiddenAndSoldBooksOrBankDetails() throws Exception {
+		book("Đang bán", 50000, 1, true);
+		book("Đang ẩn", 50000, 1, false);
+		book("Đã bán hết", 50000, 0, true);
+		jdbc.sql("""
+				UPDATE store_setting SET name = 'Tiệm A', address = '12 Đường Mẫu', phone = '0900000000', delivery_fee = 30000,
+				    bank_name = 'Ngân hàng Bí Mật', bank_account_number = '777888999', bank_account_holder = 'CHU TIEM MAU'
+				""").update();
+		ask("Trả tiền thế nào?").andExpect(status().isOk());
+		assertThat(AI.instructions()).contains("Đang bán", "Tiệm A", "12 Đường Mẫu", "0900000000", "30.000 ₫",
+				"hoặc chuyển khoản", "48 giờ");
+		assertThat(AI.requests.getFirst().toString()).doesNotContain("Đang ẩn", "Đã bán hết", "Bí Mật", "777888999",
+				"CHU TIEM MAU");
+	}
+
+	@Test
+	void saysWhichPoliciesAreMissing() throws Exception {
+		ask("Có được đổi trả không?");
+		assertThat(AI.instructions()).contains("- Đổi trả: chưa công bố",
+				"- Thời gian và khu vực giao hàng: chưa công bố", "- Sách giao sai hoặc bị hỏng: chưa công bố");
+
+		jdbc.sql("UPDATE store_setting SET policies = E'ĐỔI TRẢ:\\ntrong 3 ngày.'").update();
+		ask("Có được đổi trả không?");
+		assertThat(AI.instructions()).contains("ĐỔI TRẢ:\ntrong 3 ngày.",
+				"- Thời gian và khu vực giao hàng: chưa công bố").doesNotContain("- Đổi trả: chưa công bố");
+	}
+
+	@Test
+	void saysThatOrdersAreNotAcceptedYet() throws Exception {
+		ask("Đặt hàng thế nào?");
+		assertThat(AI.instructions()).contains("chưa nhận đơn trên trang web", "không có cuốn nào đang bán")
+				.doesNotContain("null");
+	}
+
+	@Test
+	void givesTheAiTheEarlierQuestionsWithoutPhoneNumbersAndEmails() throws Exception {
+		send("""
+				{"question":"Gọi mình số +84 912 345 678 nhé, cuốn 100.000 đó","history":[
+				{"question":"Mình là a.b@example.com, 0912.345.678","answer":"Chào 0912345678","bookIds":[7]}]}""")
+				.andExpect(status().isOk());
+		JsonNode input = AI.requests.getFirst().path("input");
+		assertThat(input.valueStream().map(message -> message.path("role").asString()))
+				.containsExactly("user", "assistant", "user");
+		assertThat(input.get(0).path("content").asString()).isEqualTo("Mình là [đã ẩn], [đã ẩn]");
+		assertThat(input.get(1).path("content").asString()).contains("Chào [đã ẩn]", "\"bookIds\":[7]");
+		assertThat(input.get(2).path("content").asString()).isEqualTo("Gọi mình số [đã ẩn] nhé, cuốn 100.000 đó");
+	}
+
+	@Test
+	void shortensAnAnswerThatTheNextQuestionCouldNotRepeat() throws Exception {
+		AI.answers("a".repeat(3000));
+		ask("Kể dài nhé").andExpect(jsonPath("$.answer").value(hasLength(2000)));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "{}", "{\"question\":\" \",\"history\":[]}", "{\"question\":\"a\"}",
+			"{\"question\":\"a\",\"history\":[null]}",
+			"{\"question\":\"a\",\"history\":[{\"question\":\"a\",\"answer\":\"b\"}]}" })
+	void refusesAnIncompleteQuestion(String body) throws Exception {
+		send(body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+		assertThat(AI.requests).isEmpty();
+	}
+
+	@Test
+	void refusesTextsThatAreTooLong() throws Exception {
+		String turn = "{\"question\":\"a\",\"answer\":\"b\",\"bookIds\":[]}";
+		String history = "{\"question\":\"a\",\"history\":[%s]}";
+		ask("a".repeat(500)).andExpect(status().isOk());
+		ask("a".repeat(501)).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields[0].field").value("question"))
+				.andExpect(jsonPath("$.fields[0].code").value("LENGTH"));
+		send(history.formatted(String.join(",", List.of(turn, turn, turn, turn)))).andExpect(status().isOk());
+		send(history.formatted(String.join(",", List.of(turn, turn, turn, turn, turn)))).andExpect(status().isBadRequest());
+		send(history.formatted(turn.replace("\"b\"", "\"" + "b".repeat(2001) + "\""))).andExpect(status().isBadRequest());
+		send(history.formatted(turn.replace("[]", "[1,2,3,4,5,6]"))).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void needsTheTokenAgainstOtherSites() throws Exception {
+		mvc.perform(post("/api/chat").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"question\":\"a\",\"history\":[]}")).andExpect(status().isForbidden());
+		assertThat(AI.requests).isEmpty();
+	}
+
+	@Test
+	void limitsTheQuestionsOfOneVisitorAndOfAllVisitors() throws Exception {
+		for (int i = 0; i < 20; i++) {
+			ask("Câu hỏi").andExpect(status().isOk());
+		}
+		ask("Câu hỏi").andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("TOO_MANY_ATTEMPTS"));
+
+		jdbc.sql("DELETE FROM attempt WHERE kind = 'CHAT'").update();
+		jdbc.sql("INSERT INTO attempt (kind, visitor_id, created_at) SELECT 'CHAT_ALL', 'all', now() - interval '23 hours'"
+				+ " FROM generate_series(1, 179)").update();
+		ask("Câu hỏi").andExpect(status().isOk());
+		unavailable(ask("Câu hỏi"));
+		assertThat(AI.requests).hasSize(21);
+	}
+
+	@Test
+	void answersFourQuestionsAtTheSameMomentWithoutHoldingTheDatabase() throws Exception {
+		CountDownLatch thinking = new CountDownLatch(4);
+		CountDownLatch enough = new CountDownLatch(1);
+		AI.does(() -> {
+			thinking.countDown();
+			await(enough);
+			return FakeAi.reply("Xong");
+		});
+		try (var visitors = Executors.newFixedThreadPool(4)) {
+			List<Future<ResultActions>> answers = new ArrayList<>();
+			for (int i = 0; i < 4; i++) {
+				answers.add(visitors.submit(() -> ask("Câu hỏi")));
+			}
+			await(thinking);
+			assertThat(connections.getHikariPoolMXBean().getActiveConnections()).isZero();
+			unavailable(ask("Câu thứ năm"));
+			mvc.perform(get("/api/books")).andExpect(status().isOk());
+			enough.countDown();
+			for (Future<ResultActions> answer : answers) {
+				answer.get().andExpect(status().isOk());
+			}
+		}
+		ask("Lại có chỗ").andExpect(status().isOk());
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "503 server_is_overloaded", "500 server_error", "429 rate_limit_exceeded" })
+	void triesAgainAfterAShortFailure(String failure) throws Exception {
+		AtomicInteger attempts = new AtomicInteger();
+		AI.does(() -> attempts.incrementAndGet() == 1 ? error(failure) : FakeAi.reply("Lần hai được"));
+		ask("Câu hỏi").andExpect(status().isOk()).andExpect(jsonPath("$.answer").value("Lần hai được"));
+		attempts.set(-10);
+		AI.does(() -> error(failure));
+		int before = AI.requests.size();
+		unavailable(ask("Câu hỏi"));
+		assertThat(AI.requests).hasSize(before + 2);
+	}
+
+	static Stream<Response> lastingFailures() {
+		return Stream.of(FakeAi.error(401, "invalid_api_key"), FakeAi.error(429, "credit_balance_exhausted"),
+				FakeAi.error(429, "project_spend_limit_exceeded"), FakeAi.error(400, "model_not_found"),
+				new Response(200, "<html>"), new Response(200, "{}"), FakeAi.text("Không phải JSON"),
+				FakeAi.text("{\"answer\":\" \",\"bookIds\":[]}"),
+				new Response(200, "{\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"max_output_tokens\"}}"),
+				new Response(200, """
+						{"status":"completed","output":[{"type":"message","content":[{"type":"refusal","refusal":"No"}]}]}"""));
+	}
+
+	@ParameterizedTest
+	@MethodSource("lastingFailures")
+	void doesNotTryAgainWhenItWouldNotHelp(Response failure) throws Exception {
+		AI.does(() -> failure);
+		unavailable(ask("Câu hỏi"));
+		assertThat(AI.requests).hasSize(1);
+	}
+
+	@Test
+	void stopsWaitingForASlowAi() throws Exception {
+		CountDownLatch test = new CountDownLatch(1);
+		AI.does(() -> {
+			await(test);
+			return FakeAi.reply("Quá muộn");
+		});
+		long start = System.nanoTime();
+		unavailable(ask("Câu hỏi"));
+		assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)).isBetween(2900L, 8000L);
+		test.countDown();
+		assertThat(AI.requests).hasSize(1);
+	}
+
+	@Test
+	void logsNeitherQuestionsNorAnswersNorTheKey(CapturedOutput output) throws Exception {
+		AI.answers("Câu trả lời riêng");
+		ask("Câu hỏi riêng").andExpect(status().isOk());
+		AI.does(() -> FakeAi.error(401, "invalid_api_key"));
+		ask("Câu hỏi riêng");
+		assertThat(output).contains("tokens in 7000 (cached 6000), out 150", "status 401 invalid_api_key")
+				.doesNotContain("riêng", "test-ai-key");
+	}
+
+	@Test
+	void tellsTheWebsiteThatTheAssistantIsOn() throws Exception {
+		mvc.perform(get("/api/store")).andExpect(jsonPath("$.chatOn").value(true));
+	}
+
+	private static Response error(String failure) {
+		String[] parts = failure.split(" ");
+		return FakeAi.error(Integer.parseInt(parts[0]), parts[1]);
+	}
+
+	private static void await(CountDownLatch latch) {
+		try {
+			assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+		}
+		catch (InterruptedException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private static void unavailable(ResultActions result) throws Exception {
+		result.andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("CHAT_UNAVAILABLE"));
+	}
+
+	private ResultActions ask(String question) throws Exception {
+		return send("{\"question\":\"" + question + "\",\"history\":[]}");
+	}
+
+	private ResultActions send(String body) throws Exception {
+		return mvc.perform(post("/api/chat").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body));
+	}
+
+	private long book(String title, int price, int quantity, boolean visible) {
+		long id = jdbc.sql("""
+				INSERT INTO book (title, author, category_id, condition, price, quantity, visible, search_text)
+				SELECT :title, 'Tác giả', id, 'GOOD', :price, :quantity, :visible, '' FROM category RETURNING id
+				""").param("title", title).param("price", price).param("quantity", quantity).param("visible", visible)
+				.query(Long.class).single();
+		jdbc.sql("INSERT INTO book_photo (id, book_id, position) VALUES (:photo, :book, 0)")
+				.param("photo", UUID.randomUUID()).param("book", id).update();
+		return id;
+	}
+}

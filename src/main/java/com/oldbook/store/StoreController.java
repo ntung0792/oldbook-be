@@ -24,10 +24,11 @@ class StoreController {
 	 * What every visitor may know. NotNull tells the API description which values are always present.
 	 *
 	 * @param emailsOn whether the store sends emails about orders, so asking for an address makes sense
+	 * @param chatOn whether visitors can ask the AI assistant
 	 */
 	record PublicStore(@NotNull String name, String address, String phone, String email, Integer deliveryFee,
 			@NotNull Boolean checkoutOpen, @NotNull List<PaymentMethod> paymentMethods,
-			@NotNull Boolean emailsOn, String policies) {
+			@NotNull Boolean emailsOn, String policies, @NotNull Boolean chatOn) {
 	}
 
 	record OwnerSettings(@NotNull String name, String address, String phone, String email,
@@ -46,10 +47,12 @@ class StoreController {
 
 	private final StoreService store;
 	private final MailProperties mail;
+	private final ChatProperties chat;
 
-	StoreController(StoreService store, MailProperties mail) {
+	StoreController(StoreService store, MailProperties mail, ChatProperties chat) {
 		this.store = store;
 		this.mail = mail;
+		this.chat = chat;
 	}
 
 	@GetMapping("/store")
@@ -57,7 +60,7 @@ class StoreController {
 		StoreSettings settings = store.settings();
 		return new PublicStore(settings.name(), settings.address(), settings.phone(), settings.email(),
 				settings.deliveryFee(), settings.isCheckoutOpen(), settings.paymentMethods(),
-				mail.enabled(), settings.policies());
+				mail.enabled(), settings.policies(), chat.enabled());
 	}
 
 	@GetMapping("/admin/settings")

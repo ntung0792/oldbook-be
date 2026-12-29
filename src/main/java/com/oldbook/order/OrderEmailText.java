@@ -4,7 +4,6 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-import com.oldbook.catalog.BookCondition;
 import com.oldbook.mail.EmailBuilder;
 import com.oldbook.mail.EmailText;
 import com.oldbook.order.OrderEmails.Kind;
@@ -80,15 +79,6 @@ final class OrderEmailText {
 		return String.format(Locale.GERMANY, "%,d\u00a0₫", amount);
 	}
 
-	private static String label(BookCondition condition) {
-		return switch (condition) {
-			case LIKE_NEW -> "Như mới";
-			case GOOD -> "Tốt";
-			case FAIR -> "Khá";
-			case WORN -> "Cũ nhiều";
-		};
-	}
-
 	/** The parts that only emails about orders have. */
 	private static class Builder extends EmailBuilder<Builder> {
 
@@ -143,7 +133,7 @@ final class OrderEmailText {
 		Builder books(Order order) {
 			html.append("<table role=\"presentation\" width=\"100%\" style=\"margin:0 0 18px;border-collapse:collapse\">");
 			for (OrderItem item : order.getItems()) {
-				row(item.title(), label(item.condition()) + ", " + item.quantity() + " cuốn",
+				row(item.title(), item.condition().label() + ", " + item.quantity() + " cuốn",
 						price(item.price() * item.quantity()), "");
 			}
 			row("Tiền sách", null, price(order.getSubtotal()), "");
