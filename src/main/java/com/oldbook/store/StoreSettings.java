@@ -4,7 +4,7 @@ import java.util.List;
 
 /** Everything about the store, including the bank details that only the owner and paying customers may see. */
 public record StoreSettings(String name, String address, String phone, String email, Integer deliveryFee,
-		BankDetails bank) {
+		BankDetails bank, String policies) {
 
 	public boolean isCheckoutOpen() {
 		return deliveryFee != null;
