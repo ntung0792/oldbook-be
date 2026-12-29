@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import com.oldbook.catalog.CatalogueController.BookCard;
 import com.oldbook.catalog.CatalogueController.BookList;
 import com.oldbook.catalog.CatalogueController.BookPage;
 import com.oldbook.catalog.CatalogueController.BookPhoto;
@@ -69,6 +68,18 @@ public class CatalogueService {
 		return new BookPage(id, book.getTitle(), book.getAuthor(), book.getCategory().getName(), book.getCondition(),
 				book.getConditionNotes(), book.getPrice(), book.getQuantity(), bookPhotos, book.getPublisher(),
 				book.getPublishedYear(), book.getDescription());
+	}
+
+	/** All books that can be bought now, newest first, for the AI assistant. */
+	public List<BookForSale> booksForSale() {
+		return books.findForSale();
+	}
+
+	/** Cards of these books in this order. Books that can no longer be bought are left out. */
+	public List<BookCard> cardsForSale(List<Long> ids) {
+		Map<Long, Book> found = books.findByIdInAndVisibleTrue(ids).stream().filter(book -> book.getQuantity() > 0)
+				.collect(Collectors.toMap(Book::getId, Function.identity()));
+		return cards(ids.stream().filter(found::containsKey).map(found::get).toList());
 	}
 
 	Cart checkCart(List<CartItemInput> items) {

@@ -9,6 +9,7 @@ the data differ. Run every command in the folder of the installation, unless a s
 - [Sample data on your own computer](#sample-data-on-your-own-computer)
 - [Update and roll back](#update-and-roll-back)
 - [Sign-in with Google](#sign-in-with-google)
+- [AI assistant](#ai-assistant)
 - [Reset the owner password](#reset-the-owner-password)
 - [Help a customer who forgot the password](#help-a-customer-who-forgot-the-password)
 - [When a customer deletes the account](#when-a-customer-deletes-the-account)
@@ -204,6 +205,36 @@ store only by a **client ID**. It is public, so it can be read in the website. T
 
 To turn it off, empty the setting and run the command from step 6 again. Customers who signed up with Google cannot
 sign in until it is back. Their accounts and orders stay.
+
+## AI assistant
+
+This is optional. With it, visitors can ask questions about books and the store on the website. The answers come from the
+AI service of OpenAI, which costs money for every question. Without it, the website shows no chat.
+
+1. In your OpenAI account, make a project only for the store. Give it a hard spending limit, for example 10 USD a month,
+   and leave automatic recharging off. An alert alone does not stop the spending.
+2. Create a key in this project. It is a secret: whoever knows it can spend your credit.
+3. Fill in `.env`:
+
+   ```
+   OPENAI_API_KEY=the key
+   CHAT_MODEL=gpt-6-luna
+   ```
+
+4. Run `docker compose up -d --wait` and ask a question on the website.
+
+The server answers at most 200 questions in 24 hours, and 20 an hour from one visitor. It sends OpenAI the question, the
+last four questions and answers, the books for sale and the public details of the store. Phone numbers and email addresses
+in questions are hidden first. Orders, accounts and bank details are never sent, and the server saves no conversations.
+
+When the assistant does not answer, the shop works as usual. The reason is in the log, without the question:
+
+```sh
+docker compose logs api | grep Chat:
+```
+
+`status 401` means a wrong key. `credit_balance_exhausted` or `spend_limit_exceeded` means that the money is used up.
+To turn the assistant off, leave `OPENAI_API_KEY` empty and run `docker compose up -d --wait`.
 
 ## Reset the owner password
 

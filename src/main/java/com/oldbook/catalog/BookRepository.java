@@ -32,6 +32,17 @@ public interface BookRepository extends JpaRepository<Book, Long> {
 	Page<Book> searchAvailable(String pattern, boolean anyCategory, Collection<Long> categories,
 			Collection<BookCondition> conditions, int minPrice, int maxPrice, Pageable page);
 
+	/** Reads only the beginning of long texts, because it reads all books at once. */
+	@Query("""
+			select new com.oldbook.catalog.BookForSale(b.id, b.title, b.author, b.category.name, b.condition,
+			       substring(b.conditionNotes, 1, 300), b.price, b.quantity, b.publisher, b.publishedYear,
+			       substring(b.description, 1, 300))
+			from Book b
+			where b.visible and b.quantity > 0
+			order by b.id desc
+			""")
+	List<BookForSale> findForSale();
+
 	Optional<Book> findByIdAndVisibleTrue(long id);
 
 	List<Book> findByIdInAndVisibleTrue(Collection<Long> ids);

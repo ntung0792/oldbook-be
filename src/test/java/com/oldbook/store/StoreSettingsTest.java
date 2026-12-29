@@ -67,7 +67,8 @@ class StoreSettingsTest {
 		store().andExpect(jsonPath("$.name").value("Tiệm Sách Cũ"))
 				.andExpect(jsonPath("$.deliveryFee").isEmpty())
 				.andExpect(jsonPath("$.checkoutOpen").value(false))
-				.andExpect(jsonPath("$.emailsOn").value(false));
+				.andExpect(jsonPath("$.emailsOn").value(false))
+				.andExpect(jsonPath("$.chatOn").value(false));
 		save("0", "null").andExpect(status().isOk());
 		store().andExpect(jsonPath("$.deliveryFee").value(0)).andExpect(jsonPath("$.checkoutOpen").value(true));
 		save("null", "null").andExpect(status().isOk());

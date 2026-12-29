@@ -24,7 +24,9 @@ public class AttemptLimiter {
 		/** Emails to verify an address: for one account, and to one address from any account. */
 		EMAIL_VERIFICATION(5, 60), EMAIL_VERIFICATION_ADDRESS(5, 60),
 		/** Links to verify an address that did not work, for one account. */
-		EMAIL_LINK(10, 15);
+		EMAIL_LINK(10, 15),
+		/** Questions to the AI assistant: by one visitor, and by all visitors, which limits the cost of a day. */
+		CHAT(20, 60), CHAT_ALL(200, 24 * 60);
 
 		private final int limit;
 		private final int minutes;

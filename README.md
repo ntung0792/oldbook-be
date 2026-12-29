@@ -49,6 +49,8 @@ Docker must be running, because the tests use a real PostgreSQL.
 | `VISITOR_KEY` | A random secret of at least 32 characters. It keeps visitors' network addresses anonymous. Required. |
 | `TOKEN_KEY` | Another random secret of at least 32 characters. It signs the access tokens, so whoever knows it can sign in as anybody. Changing it signs nobody out, because browsers then ask for a new token. Required. |
 | `GOOGLE_CLIENT_ID` | Lets customers sign in with Google. It is not a secret. Without it, Google sign-in is off. See the [deploy guide](deploy/README.md#sign-in-with-google). |
+| `OPENAI_API_KEY` | Lets an AI assistant answer visitors' questions. It is a secret. Without it, the assistant is off. See the [deploy guide](deploy/README.md#ai-assistant). |
+| `CHAT_MODEL` | The AI model. The default is `gpt-6-luna`. |
 | `PHOTO_DIR` | The folder for uploaded photos. The web server shows it under `/photos`. Required. |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | The database connection. Required. |
 
@@ -100,6 +102,17 @@ and attempt limits. The rules for changing an order are in `order/Order.java`. D
   their access tokens stop working too. After a command such as `set-owner` this takes up to a minute.
 - The owner and customers have separate cookies, such as `owner-access` and `customer-access`. The address decides
   which ones count. A bad or old token never causes an error. It only means that the visitor is a guest.
+
+## How the AI assistant works
+
+- `POST /api/chat` answers one question with one request to OpenAI. The code is in the package `chat`, and only
+  `AiService` knows OpenAI.
+- The AI reads its rules (`src/main/resources/chat/instructions.txt`), the public details of the store, the policies and
+  the books for sale. With more than 100 books, `BookChooser` chooses the 100 that match the question best.
+- The AI returns a text and the numbers of the books it recommends. Unknown numbers are dropped, and the cards come from
+  the database.
+- Nothing is saved. The website sends the last questions and answers with each new question.
+- The tests use a fake AI on the same computer (`FakeAi`), so they need no key and cost nothing.
 
 ## How Google sign-in works
 

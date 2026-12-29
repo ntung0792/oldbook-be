@@ -24,10 +24,6 @@ class CatalogueController {
 	record BookList(@NotNull List<BookCard> books, @NotNull Long total, @NotNull Integer pages) {
 	}
 
-	record BookCard(@NotNull Long id, @NotNull String title, @NotNull String author, @NotNull BookCondition condition,
-			@NotNull Integer price, @NotNull String coverUrl) {
-	}
-
 	/** A quantity of 0 means that the book is sold. */
 	record BookPage(@NotNull Long id, @NotNull String title, @NotNull String author, @NotNull String category,
 			@NotNull BookCondition condition, String conditionNotes, @NotNull Integer price, @NotNull Integer quantity,
