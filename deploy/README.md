@@ -103,6 +103,9 @@ account, secrets and settings. Browsers do keep one owner sign-in and one custom
 2. Build the new images and copy them to the server.
 3. Write down the old `SERVER_VERSION` and `WEBSITE_VERSION` in `.env`, then replace them with the new ones.
 4. Run `docker compose up -d --wait`. The store is away for up to a minute. Database changes run by themselves.
+5. Open the store and try it. When it works, remove the replaced images on the server and on your own computer:
+   `docker image rm oldbook-be:OLD_SERVER_VERSION oldbook-fe:OLD_WEBSITE_VERSION`. Docker refuses to remove an image that
+   is in use. To go back later, build the old version again.
 
 **The update that adds customer accounts** keeps all existing orders as they are. They stay guest orders: customers
 find them with the order code and phone number as before, and they never appear in an account. The owner has to sign in
@@ -360,7 +363,7 @@ alert reaches you.** It needs a server with a public address, so there is nothin
 | Email | What to do |
 |---|---|
 | Store unreachable | See the steps below |
-| Disk above 85% | `docker system df` shows what uses the space. `docker image prune -a` deletes images that no container uses, also the one for going back a version. Look at `backups/` as well. If that is not enough, get a larger disk |
+| Disk above 85% | `docker system df` shows what uses the space. `docker images` shows images of old versions. Remove them by name with `docker image rm`. Look at `backups/` as well. If that is not enough, get a larger disk |
 | Memory above 90% | `docker stats --no-stream` shows the largest part. Restart it, for example `docker compose restart api`. If this happens often, take a server with 4 GB |
 | Backup failed or missing | Read `backup.log`, solve the cause and run `./backup.sh`. If the server was off, check that `cron` runs again |
 | Certificate expires soon | `docker compose logs web`. Usually the domain or port 80 cannot be reached |
