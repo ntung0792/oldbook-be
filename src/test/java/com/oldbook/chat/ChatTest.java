@@ -172,6 +172,25 @@ class ChatTest {
 	}
 
 	@Test
+	void sortsTheBooksByPriceAndRepeatsTheOnesFromTheConversation() throws Exception {
+		long expensive = book("Cuốn đắt", 90000, 1, true);
+		book("Cuốn vừa", 50000, 1, true);
+		long cheap = book("Cuốn rẻ", 30000, 1, true);
+		long sold = book("Đã bán hết", 10000, 0, true);
+		send("""
+				{"question":"Cuốn nào rẻ nhất?","history":[
+				{"question":"Gợi ý sách","answer":"Ba cuốn này","bookIds":[%d,%d,%d]}]}""".formatted(expensive, sold, cheap))
+				.andExpect(status().isOk());
+		assertThat(AI.instructions()).containsSubsequence("| Cuốn rẻ |", "| Cuốn vừa |", "| Cuốn đắt |")
+				.endsWith("""
+						# Những cuốn đã nhắc trong cuộc trò chuyện, từ rẻ nhất đến đắt nhất
+						- id %d | Cuốn rẻ | 30.000 ₫
+						- id %d | Cuốn đắt | 90.000 ₫
+						- Rẻ nhất trong những cuốn đã nhắc: Cuốn rẻ, 30.000 ₫
+						- Đắt nhất trong những cuốn đã nhắc: Cuốn đắt, 90.000 ₫""".formatted(cheap, expensive));
+	}
+
+	@Test
 	void shortensAnAnswerThatTheNextQuestionCouldNotRepeat() throws Exception {
 		AI.answers("a".repeat(3000));
 		ask("Kể dài nhé").andExpect(jsonPath("$.answer").value(hasLength(2000)));

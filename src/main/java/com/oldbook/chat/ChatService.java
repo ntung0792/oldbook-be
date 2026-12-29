@@ -94,9 +94,10 @@ class ChatService {
 	private ChatAnswer ask(ChatInput input) throws UnavailableException {
 		StoreSettings settings = store.settings();
 		List<BookForSale> available = catalogue.booksForSale();
-		List<BookForSale> books = BookChooser.choose(available, shownIn(input.history()), latestQuestions(input));
+		Set<Long> shown = shownIn(input.history());
+		List<BookForSale> books = BookChooser.choose(available, shown, latestQuestions(input));
 
-		Reply reply = ai.ask(context.build(settings, books, available.size()), messages(input));
+		Reply reply = ai.ask(context.build(settings, books, available.size(), shown), messages(input));
 
 		Set<Long> known = books.stream().map(BookForSale::id).collect(Collectors.toSet());
 		List<Long> recommended = reply.bookIds().stream().filter(known::contains).distinct()

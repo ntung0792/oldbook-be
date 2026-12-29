@@ -3,9 +3,12 @@ package com.oldbook.chat;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.StringJoiner;
+import java.util.stream.Collectors;
 
 import com.oldbook.catalog.BookForSale;
 import com.oldbook.store.PaymentMethod;
@@ -50,8 +53,11 @@ class ChatContext {
 		}
 	}
 
-	/** @param available how many books are for sale. More than the list means that the list is not complete. */
-	String build(StoreSettings store, List<BookForSale> books, int available) {
+	/**
+	 * @param available how many books are for sale. More than the list means that the list is not complete.
+	 * @param shown the books of the earlier answers
+	 */
+	String build(StoreSettings store, List<BookForSale> books, int available, Set<Long> shown) {
 		StringJoiner text = new StringJoiner("\n").add(instructions);
 		text.add("# Thông tin tiệm");
 		add(text, "Tên", store.name());
@@ -90,8 +96,27 @@ class ChatContext {
 		else {
 			text.add("Đây là toàn bộ sách đang bán.");
 		}
-		books.forEach(book -> text.add(line(book)));
+		text.add("Sách xếp theo giá, từ rẻ nhất đến đắt nhất.");
+		// Sorted by price, because the AI makes mistakes when it has to compare many prices itself.
+		List<BookForSale> cheapestFirst = books.stream()
+				.sorted(Comparator.comparingInt(BookForSale::price).thenComparingLong(BookForSale::id)).toList();
+		cheapestFirst.forEach(book -> text.add(line(book)));
+
+		List<BookForSale> mentioned = cheapestFirst.stream().filter(book -> shown.contains(book.id())).toList();
+		if (!mentioned.isEmpty()) {
+			text.add("").add("# Những cuốn đã nhắc trong cuộc trò chuyện, từ rẻ nhất đến đắt nhất");
+			mentioned.forEach(book -> text.add("- id %d | %s | %s".formatted(book.id(), oneLine(book.title()),
+					price(book.price()))));
+			add(text, "Rẻ nhất trong những cuốn đã nhắc", titles(mentioned, mentioned.getFirst().price()));
+			add(text, "Đắt nhất trong những cuốn đã nhắc", titles(mentioned, mentioned.getLast().price()));
+		}
 		return text.toString();
+	}
+
+	/** The titles of all books with this price, because two books can both be the cheapest. */
+	private static String titles(List<BookForSale> books, int price) {
+		return books.stream().filter(book -> book.price() == price).map(book -> oneLine(book.title()))
+				.collect(Collectors.joining(", ")) + ", " + price(price);
 	}
 
 	private static String line(BookForSale book) {
