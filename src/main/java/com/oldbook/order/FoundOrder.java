@@ -17,8 +17,8 @@ import jakarta.validation.constraints.NotNull;
  */
 record FoundOrder(@NotNull String code, @NotNull Instant placedAt, @NotNull OrderStatus status,
 		@NotNull PaymentStatus paymentStatus, @NotNull PaymentMethod paymentMethod, @NotNull List<OrderedBook> items,
-		@NotNull Integer subtotal, @NotNull Integer deliveryFee, @NotNull Integer total,
-		@NotNull String recipientName, @NotNull String phone, @NotNull String address, BankDetails bank,
+		@NotNull Integer subtotal, @NotNull Integer deliveryFee, Integer freeDeliveryFrom,
+		@NotNull Integer total, @NotNull String recipientName, @NotNull String phone, @NotNull String address, BankDetails bank,
 		String shippingCode, String carrier, String cancelReason) {
 
 	private static final String DOT = "•";
@@ -26,8 +26,8 @@ record FoundOrder(@NotNull String code, @NotNull Instant placedAt, @NotNull Orde
 	static FoundOrder of(Order order, BankDetails storeAccount) {
 		return new FoundOrder(order.getCode(), order.getCreatedAt(), order.getStatus(), order.getPaymentStatus(),
 				order.getPaymentMethod(), OrderedBook.listOf(order), order.getSubtotal(), order.getDeliveryFee(),
-				order.getTotal(), hideName(order.getRecipientName()), hidePhone(order.getPhone()),
-				DOT.repeat(6) + ", " + order.getProvince(), order.awaitsTransfer() ? storeAccount : null,
+				order.getFreeDeliveryFrom(), order.getTotal(), hideName(order.getRecipientName()),
+				hidePhone(order.getPhone()), DOT.repeat(6) + ", " + order.getProvince(), order.awaitsTransfer() ? storeAccount : null,
 				order.getShippingCode(), order.getCarrier(), order.getCancelReason());
 	}
 

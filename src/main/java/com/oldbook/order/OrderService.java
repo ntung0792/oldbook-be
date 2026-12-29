@@ -77,14 +77,14 @@ class OrderService {
 		checkSettings(input, settings);
 		Map<Long, Book> locked = lockBooks(input.items());
 		checkBooks(input.items(), locked);
-		checkPrices(input, locked, settings.deliveryFee());
+		checkPrices(input, locked, settings);
 
 		List<OrderItem> items = input.items().stream()
 				.map(item -> OrderItem.of(locked.get(item.bookId()), item.quantity()))
 				.toList();
 		input.items().forEach(item -> locked.get(item.bookId()).reserve(item.quantity()));
-		Order order = orders.save(new Order(OrderCode.create(), input, emailFor(input, customerId), items, browserHash,
-				customerId));
+		Order order = orders.save(new Order(OrderCode.create(), input, emailFor(input, customerId), items,
+				settings.freeDeliveryFromFor(subtotal(input, locked)), browserHash, customerId));
 		emails.addForNewOrder(order);
 		return order;
 	}
@@ -144,7 +144,16 @@ class OrderService {
 		}
 	}
 
-	private static void checkPrices(OrderInput input, Map<Long, Book> books, int deliveryFee) {
+	/** The price of the books now, which can differ from what the customer saw. */
+	private static long subtotal(OrderInput input, Map<Long, Book> books) {
+		return input.items().stream()
+				.mapToLong(item -> (long) books.get(item.bookId()).getPrice() * item.quantity())
+				.sum();
+	}
+
+	private static void checkPrices(OrderInput input, Map<Long, Book> books, StoreSettings settings) {
+		long subtotal = subtotal(input, books);
+		int deliveryFee = settings.deliveryFeeFor(subtotal);
 		List<NewPrice> changed = input.items().stream()
 				.filter(item -> books.get(item.bookId()).getPrice() != item.price())
 				.map(item -> new NewPrice(item.bookId(), books.get(item.bookId()).getPrice()))
@@ -155,6 +164,9 @@ class OrderService {
 		}
 		if (deliveryFee != input.deliveryFee()) {
 			details.put("deliveryFee", deliveryFee);
+			if (settings.freeDeliveryFromFor(subtotal) != null) {
+				details.put("freeDeliveryFrom", settings.freeDeliveryFromFor(subtotal));
+			}
 		}
 		if (!details.isEmpty()) {
 			throw new ApiException(HttpStatus.CONFLICT, new ApiError("PRICE_CHANGED", List.of(), details));

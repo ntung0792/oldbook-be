@@ -110,6 +110,15 @@ class OrderEmailsTest extends OrderTestBase {
 	}
 
 	@Test
+	void explainsWhyTheDeliveryIsFree() throws Exception {
+		jdbc.sql("UPDATE store_setting SET free_delivery_from = 100000").update();
+		place(withEmail().with("deliveryFee", "0")).andExpect(status().isCreated());
+		sender.sendWaiting();
+		assertThat(read(CUSTOMER, "Text")).contains(
+				"Phí giao hàng (Miễn phí ship cho đơn hàng từ 100.000\u00a0₫): 0\u00a0₫", "Tổng cộng: 100.000\u00a0₫");
+	}
+
+	@Test
 	void followsTheOrderToTheCustomer() throws Exception {
 		String code = code(place(withEmail()));
 		sender.sendWaiting();

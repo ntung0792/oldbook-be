@@ -44,6 +44,7 @@ class StoreSettingsTest {
 	void clear() {
 		jdbc.sql("""
 				UPDATE store_setting SET name = DEFAULT, address = NULL, phone = NULL, email = NULL, delivery_fee = NULL,
+				    free_delivery_from = DEFAULT,
 				    bank_name = NULL, bank_account_number = NULL, bank_account_holder = NULL,
 				    bank_qr_code = NULL, policies = NULL
 				""").update();
@@ -73,6 +74,19 @@ class StoreSettingsTest {
 		store().andExpect(jsonPath("$.deliveryFee").value(0)).andExpect(jsonPath("$.checkoutOpen").value(true));
 		save("null", "null").andExpect(status().isOk());
 		store().andExpect(jsonPath("$.checkoutOpen").value(false));
+	}
+
+	@Test
+	void savesFromWhichAmountDeliveryIsFree() throws Exception {
+		settings().andExpect(jsonPath("$.freeDeliveryFrom").value(500000));
+		save("30000,\"freeDeliveryFrom\":400000", "null").andExpect(status().isOk())
+				.andExpect(jsonPath("$.freeDeliveryFrom").value(400000));
+		// An older website does not send it.
+		save("30000", "null").andExpect(jsonPath("$.freeDeliveryFrom").value(400000));
+		save("30000,\"freeDeliveryFrom\":0", "null").andExpect(jsonPath("$.freeDeliveryFrom").isEmpty());
+		save("30000", "null").andExpect(jsonPath("$.freeDeliveryFrom").isEmpty());
+		save("30000,\"freeDeliveryFrom\":100000001", "null").andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields[0].field").value("freeDeliveryFrom"));
 	}
 
 	@Test

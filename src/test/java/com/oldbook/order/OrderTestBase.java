@@ -45,7 +45,7 @@ abstract class OrderTestBase {
 		clear();
 		category = jdbc.sql("INSERT INTO category (name) VALUES ('Văn học') RETURNING id").query(Long.class).single();
 		jdbc.sql("""
-				UPDATE store_setting SET delivery_fee = 30000,
+				UPDATE store_setting SET delivery_fee = 30000, free_delivery_from = 500000,
 				    bank_name = 'Ngân hàng A', bank_account_number = '0000 0000 0000',
 				    bank_account_holder = 'NGUYEN THI MAU', bank_qr_code = NULL
 				""").update();

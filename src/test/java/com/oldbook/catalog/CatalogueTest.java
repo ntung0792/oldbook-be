@@ -40,7 +40,7 @@ class CatalogueTest {
 		jdbc.sql("DELETE FROM book_photo").update();
 		jdbc.sql("DELETE FROM book").update();
 		jdbc.sql("DELETE FROM category").update();
-		jdbc.sql("UPDATE store_setting SET delivery_fee = 30000").update();
+		jdbc.sql("UPDATE store_setting SET delivery_fee = 30000, free_delivery_from = 500000").update();
 		novels = category("Văn học");
 		science = category("Khoa học");
 	}
@@ -190,6 +190,23 @@ class CatalogueTest {
 				.andExpect(jsonPath("$.deliveryFee").value(30000))
 				.andExpect(jsonPath("$.checkoutOpen").value(true))
 				.andExpect(jsonPath("$.tooManyCopies").value(false));
+	}
+
+	@Test
+	void deliversFreeFromAnAmount() throws Exception {
+		long book = book("Đắt").price(250000).quantity(2).save();
+		long cheap = book("Rẻ").price(249999).quantity(1).save();
+		checkCart(book, 2).andExpect(jsonPath("$.deliveryFee").value(0))
+				.andExpect(jsonPath("$.freeDeliveryFrom").value(500000));
+		checkCart(book, 1, cheap, 1).andExpect(jsonPath("$.deliveryFee").value(30000))
+				.andExpect(jsonPath("$.freeDeliveryFrom").isEmpty());
+
+		// Not because of the amount.
+		jdbc.sql("UPDATE store_setting SET delivery_fee = 0").update();
+		checkCart(book, 2).andExpect(jsonPath("$.deliveryFee").value(0))
+				.andExpect(jsonPath("$.freeDeliveryFrom").isEmpty());
+		jdbc.sql("UPDATE store_setting SET delivery_fee = 30000, free_delivery_from = NULL").update();
+		checkCart(book, 2).andExpect(jsonPath("$.deliveryFee").value(30000));
 	}
 
 	@Test

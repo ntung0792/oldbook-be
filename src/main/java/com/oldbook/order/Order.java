@@ -81,6 +81,9 @@ class Order {
 
 	private int deliveryFee;
 
+	/** The price of books that made the delivery free. Missing when it was not the reason. */
+	private Integer freeDeliveryFrom;
+
 	private int total;
 
 	private UUID idempotencyKey;
@@ -111,7 +114,8 @@ class Order {
 	 * @param email where to send emails about the order. Missing for none.
 	 * @param customerId missing for guests
 	 */
-	Order(String code, OrderInput input, String email, List<OrderItem> items, String browserHash, Long customerId) {
+	Order(String code, OrderInput input, String email, List<OrderItem> items, Integer freeDeliveryFrom,
+			String browserHash, Long customerId) {
 		this.code = code;
 		this.status = OrderStatus.NEW;
 		this.paymentStatus = PaymentStatus.UNPAID;
@@ -124,6 +128,7 @@ class Order {
 		this.street = input.street();
 		this.deliveryNote = input.deliveryNote();
 		this.deliveryFee = input.deliveryFee();
+		this.freeDeliveryFrom = freeDeliveryFrom;
 		this.items.addAll(items);
 		this.total = getSubtotal() + deliveryFee;
 		this.idempotencyKey = input.idempotencyKey();
@@ -317,6 +322,10 @@ class Order {
 
 	int getDeliveryFee() {
 		return deliveryFee;
+	}
+
+	Integer getFreeDeliveryFrom() {
+		return freeDeliveryFrom;
 	}
 
 	int getTotal() {

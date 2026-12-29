@@ -106,7 +106,8 @@ public class CatalogueService {
 		return new Cart(
 				items.stream().map(item -> new CartItem(item.bookId(), quantities.getOrDefault(item.bookId(), 0),
 						cards.get(item.bookId()))).toList(),
-				subtotal, settings.deliveryFee(), settings.isCheckoutOpen(), MAX_COPIES, copies > MAX_COPIES);
+				subtotal, settings.isCheckoutOpen() ? settings.deliveryFeeFor(subtotal) : null,
+				settings.freeDeliveryFromFor(subtotal), settings.isCheckoutOpen(), MAX_COPIES, copies > MAX_COPIES);
 	}
 
 	private List<BookCard> cards(List<Book> found) {
