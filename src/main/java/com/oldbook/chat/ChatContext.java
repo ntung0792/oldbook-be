@@ -65,7 +65,9 @@ class ChatContext {
 		add(text, "Điện thoại và Zalo", store.phone());
 		add(text, "Email", store.email());
 		if (store.isCheckoutOpen()) {
-			add(text, "Phí giao hàng mỗi đơn", store.deliveryFee() == 0 ? "miễn phí" : price(store.deliveryFee()));
+			add(text, "Phí giao hàng mỗi đơn", store.deliveryFee() == 0 ? "miễn phí" : price(store.deliveryFee())
+					+ (store.freeDeliveryFrom() == null ? ""
+							: ", miễn phí cho đơn có tiền sách từ " + price(store.freeDeliveryFrom())));
 			add(text, "Cách thanh toán", store.paymentMethods().contains(PaymentMethod.BANK_TRANSFER)
 					? "tiền mặt khi nhận hàng, hoặc chuyển khoản" : "tiền mặt khi nhận hàng");
 		}

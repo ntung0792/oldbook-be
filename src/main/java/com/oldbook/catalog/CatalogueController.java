@@ -44,9 +44,11 @@ class CatalogueController {
 	 *
 	 * @param subtotal the price of the copies that can be bought now
 	 * @param deliveryFee missing while checkout is closed
+	 * @param freeDeliveryFrom the amount that makes the delivery of this cart free. Missing when it is not free.
 	 */
 	record Cart(@NotNull List<CartItem> items, @NotNull Long subtotal, Integer deliveryFee,
-			@NotNull Boolean checkoutOpen, @NotNull Integer maxCopies, @NotNull Boolean tooManyCopies) {
+			Integer freeDeliveryFrom, @NotNull Boolean checkoutOpen, @NotNull Integer maxCopies,
+			@NotNull Boolean tooManyCopies) {
 	}
 
 	/**

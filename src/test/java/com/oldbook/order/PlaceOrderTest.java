@@ -134,6 +134,35 @@ class PlaceOrderTest extends OrderTestBase {
 	}
 
 	@Test
+	void deliversFreeFromAnAmountAndKeepsItInTheOrder() throws Exception {
+		long book = book("A", 250000, 9);
+		place(order(book, 2, 250000)).andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("PRICE_CHANGED"))
+				.andExpect(jsonPath("$.details.deliveryFee").value(0))
+				.andExpect(jsonPath("$.details.freeDeliveryFrom").value(500000));
+		place(order(book, 1, 250000).with("deliveryFee", "0")).andExpect(status().isConflict())
+				.andExpect(jsonPath("$.details.deliveryFee").value(30000))
+				.andExpect(jsonPath("$.details.freeDeliveryFrom").doesNotExist());
+		assertNothingSaved();
+
+		MockHttpServletResponse response = place(order(book, 2, 250000).with("deliveryFee", "0"))
+				.andExpect(status().isCreated()).andReturn().getResponse();
+		jdbc.sql("UPDATE store_setting SET free_delivery_from = NULL").update();
+		confirmation(JsonPath.read(response.getContentAsString(), "$.code"), response.getCookie("browser"))
+				.andExpect(jsonPath("$.deliveryFee").value(0))
+				.andExpect(jsonPath("$.freeDeliveryFrom").value(500000))
+				.andExpect(jsonPath("$.total").value(500000));
+	}
+
+	@Test
+	void usesTheNewPriceOfABookForFreeDelivery() throws Exception {
+		long book = book("A", 490000, 1);
+		place(order(book, 1, 500000).with("deliveryFee", "0")).andExpect(status().isConflict())
+				.andExpect(jsonPath("$.details.prices[0].price").value(490000))
+				.andExpect(jsonPath("$.details.deliveryFee").value(30000));
+	}
+
+	@Test
 	void sellsTheLastCopyOnlyOnce() throws Exception {
 		long book = book("Cuốn cuối", 50000, 1);
 		List<Integer> results = together(8, i -> request(order(book, 1, 50000).with("phone", "\"090000010" + i + "\""))
@@ -178,7 +207,7 @@ class PlaceOrderTest extends OrderTestBase {
 		place(order(first, 6, 50000, second, 5, 50000)).andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("TOO_MANY_COPIES"));
 		assertNothingSaved();
-		place(order(first, 6, 50000, second, 4, 50000)).andExpect(status().isCreated());
+		place(order(first, 6, 50000, second, 4, 50000).with("deliveryFee", "0")).andExpect(status().isCreated());
 	}
 
 	@Test

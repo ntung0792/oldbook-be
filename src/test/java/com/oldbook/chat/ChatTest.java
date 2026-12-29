@@ -128,11 +128,13 @@ class ChatTest {
 		book("Đang ẩn", 50000, 1, false);
 		book("Đã bán hết", 50000, 0, true);
 		jdbc.sql("""
-				UPDATE store_setting SET name = 'Tiệm A', address = '12 Đường Mẫu', phone = '0900000000', delivery_fee = 30000,
+				UPDATE store_setting SET name = 'Tiệm A', address = '12 Đường Mẫu', phone = '0900000000',
+				    delivery_fee = 30000, free_delivery_from = 500000,
 				    bank_name = 'Ngân hàng Bí Mật', bank_account_number = '777888999', bank_account_holder = 'CHU TIEM MAU'
 				""").update();
 		ask("Trả tiền thế nào?").andExpect(status().isOk());
-		assertThat(AI.instructions()).contains("Đang bán", "Tiệm A", "12 Đường Mẫu", "0900000000", "30.000 ₫",
+		assertThat(AI.instructions()).contains("Đang bán", "Tiệm A", "12 Đường Mẫu", "0900000000",
+				"30.000 ₫, miễn phí cho đơn có tiền sách từ 500.000 ₫",
 				"hoặc chuyển khoản", "48 giờ");
 		assertThat(AI.requests.getFirst().toString()).doesNotContain("Đang ẩn", "Đã bán hết", "Bí Mật", "777888999",
 				"CHU TIEM MAU");

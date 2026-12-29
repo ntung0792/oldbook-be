@@ -137,7 +137,9 @@ final class OrderEmailText {
 						price(item.price() * item.quantity()), "");
 			}
 			row("Tiền sách", null, price(order.getSubtotal()), "");
-			row("Phí giao hàng", null, price(order.getDeliveryFee()), "");
+			row("Phí giao hàng", order.getFreeDeliveryFrom() == null ? null
+					: "Miễn phí ship cho đơn hàng từ " + price(order.getFreeDeliveryFrom()),
+					price(order.getDeliveryFee()), "");
 			row("Tổng cộng", null, price(order.getTotal()), "font-weight:bold;font-size:18px;border-top:1px solid #1a1d24;");
 			html.append("</table>");
 			plain.append("\n");

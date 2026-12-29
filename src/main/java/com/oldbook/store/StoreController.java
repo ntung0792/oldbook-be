@@ -32,7 +32,7 @@ class StoreController {
 	}
 
 	record OwnerSettings(@NotNull String name, String address, String phone, String email,
-			Integer deliveryFee, @NotNull BankDetails bank, String policies) {
+			Integer deliveryFee, Integer freeDeliveryFrom, @NotNull BankDetails bank, String policies) {
 	}
 
 	record SettingsInput(
@@ -41,6 +41,7 @@ class StoreController {
 			@NotBlank @Pattern(regexp = "\\s*(\\+?[0-9][0-9 .-]{6,18}[0-9])?\\s*") String phone,
 			@Email @Size(max = 254) String email,
 			@Min(0) @Max(10_000_000) Integer deliveryFee,
+			@Min(0) @Max(100_000_000) Integer freeDeliveryFrom,
 			@Valid BankDetails bank,
 			@Size(max = 6000) String policies) {
 	}
@@ -67,13 +68,13 @@ class StoreController {
 	OwnerSettings settings() {
 		StoreSettings settings = store.settings();
 		return new OwnerSettings(settings.name(), settings.address(), settings.phone(), settings.email(),
-				settings.deliveryFee(), settings.bank(), settings.policies());
+				settings.deliveryFee(), settings.freeDeliveryFrom(), settings.bank(), settings.policies());
 	}
 
 	@PutMapping("/admin/settings")
 	OwnerSettings save(@Valid @RequestBody SettingsInput input) {
-		store.save(input.name(), input.address(), input.phone(), input.email(), input.deliveryFee(), input.bank(),
-				input.policies());
+		store.save(input.name(), input.address(), input.phone(), input.email(), input.deliveryFee(),
+				input.freeDeliveryFrom(), input.bank(), input.policies());
 		return settings();
 	}
 }
