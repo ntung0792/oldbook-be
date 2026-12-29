@@ -20,12 +20,18 @@ public class StoreService {
 						row.getString("email"),
 						row.getObject("delivery_fee", Integer.class),
 						new BankDetails(row.getString("bank_name"), row.getString("bank_account_number"),
-								row.getString("bank_account_holder"), row.getString("bank_qr_code"))))
+								row.getString("bank_account_holder"), row.getString("bank_qr_code")),
+						row.getString("policies")))
 				.single();
 	}
 
-	/** Replaces all settings. Without bank details, customers can only pay in cash. */
-	void save(String name, String address, String phone, String email, Integer deliveryFee, BankDetails bank) {
+	/**
+	 * Replaces all settings. Without bank details, customers can only pay in cash.
+	 *
+	 * @param policies null keeps the saved text, because older versions of the website do not send it. Blank removes it.
+	 */
+	void save(String name, String address, String phone, String email, Integer deliveryFee, BankDetails bank,
+			String policies) {
 		BankDetails saved = bank == null ? BankDetails.EMPTY : bank;
 		String qrCode = textOrNull(saved.qrCode());
 		if (qrCode != null) {
@@ -34,7 +40,8 @@ public class StoreService {
 		jdbc.sql("""
 				UPDATE store_setting SET name = :name, address = :address, phone = :phone, email = :email,
 				    delivery_fee = :fee, bank_name = :bank, bank_account_number = :number, bank_account_holder = :holder,
-				    bank_qr_code = :qrCode
+				    bank_qr_code = :qrCode,
+				    policies = CASE WHEN :keepPolicies THEN policies ELSE :policies END
 				""")
 				.param("name", name.strip())
 				.param("address", textOrNull(address))
@@ -45,6 +52,8 @@ public class StoreService {
 				.param("number", textOrNull(saved.accountNumber()))
 				.param("holder", textOrNull(saved.accountHolder()))
 				.param("qrCode", qrCode)
+				.param("keepPolicies", policies == null)
+				.param("policies", textOrNull(policies))
 				.update();
 	}
 

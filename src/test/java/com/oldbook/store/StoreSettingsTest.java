@@ -45,7 +45,7 @@ class StoreSettingsTest {
 		jdbc.sql("""
 				UPDATE store_setting SET name = DEFAULT, address = NULL, phone = NULL, email = NULL, delivery_fee = NULL,
 				    bank_name = NULL, bank_account_number = NULL, bank_account_holder = NULL,
-				    bank_qr_code = NULL
+				    bank_qr_code = NULL, policies = NULL
 				""").update();
 	}
 
@@ -93,6 +93,34 @@ class StoreSettingsTest {
 		saveAs(input.formatted("a".repeat(201))).andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.fields[0].field").value("address"))
 				.andExpect(jsonPath("$.fields[0].code").value("LENGTH"));
+	}
+
+	@Test
+	void publishesChangesAndRemovesThePolicies() throws Exception {
+		store().andExpect(jsonPath("$.policies").isEmpty());
+		savePolicies(" Đổi trả:\\ntrong 3 ngày. ").andExpect(status().isOk())
+				.andExpect(jsonPath("$.policies").value("Đổi trả:\ntrong 3 ngày."));
+		store().andExpect(jsonPath("$.policies").value("Đổi trả:\ntrong 3 ngày."));
+		savePolicies("Không đổi trả.").andExpect(status().isOk());
+		store().andExpect(jsonPath("$.policies").value("Không đổi trả."));
+		savePolicies(" ").andExpect(status().isOk());
+		store().andExpect(jsonPath("$.policies").isEmpty());
+	}
+
+	@Test
+	void keepsThePoliciesWhenAnOlderWebsiteDoesNotSendThem() throws Exception {
+		savePolicies("Không đổi trả.").andExpect(status().isOk());
+		save("30000", FULL_BANK).andExpect(status().isOk()).andExpect(jsonPath("$.policies").value("Không đổi trả."));
+		settings().andExpect(jsonPath("$.policies").value("Không đổi trả."));
+	}
+
+	@Test
+	void refusesPoliciesThatAreTooLong() throws Exception {
+		savePolicies("a".repeat(6000)).andExpect(status().isOk());
+		savePolicies("b".repeat(6001)).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields[0].field").value("policies"))
+				.andExpect(jsonPath("$.fields[0].code").value("LENGTH"));
+		settings().andExpect(jsonPath("$.policies").value("a".repeat(6000)));
 	}
 
 	@Test
@@ -173,6 +201,10 @@ class StoreSettingsTest {
 
 	ResultActions saveQrCode(String picture) throws Exception {
 		return save("0", "{\"qrCode\":\"" + picture + "\"}");
+	}
+
+	ResultActions savePolicies(String policies) throws Exception {
+		return saveAs("{\"name\":\"A\",\"phone\":\"0900 000 000\",\"policies\":\"" + policies + "\"}");
 	}
 
 	static String png(int width, int height) throws IOException {
