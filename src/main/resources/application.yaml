@@ -58,10 +58,11 @@ mail:
 
 # The AI assistant that answers visitors' questions. An empty key turns it off.
 chat:
-  key: ${OPENAI_API_KEY:}
-  model: ${CHAT_MODEL:gpt-6-luna}
-  url: https://api.openai.com/v1/responses
   timeout: PT25S
+  openai:
+    key: ${OPENAI_API_KEY:}
+    model: ${OPENAI_MODEL:gpt-6-luna}
+    url: https://api.openai.com/v1
 
 photos:
   directory: ${PHOTO_DIR:}

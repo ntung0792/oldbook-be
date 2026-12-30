@@ -16,7 +16,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 import com.oldbook.IntegrationTest;
@@ -49,8 +48,8 @@ class ChatTest {
 
 	@DynamicPropertySource
 	static void settings(DynamicPropertyRegistry registry) {
-		registry.add("chat.key", () -> "test-ai-key");
-		registry.add("chat.url", AI::url);
+		registry.add("chat.openai.key", () -> "test-ai-key");
+		registry.add("chat.openai.url", AI::url);
 		registry.add("chat.timeout", () -> "PT3S");
 	}
 
@@ -98,6 +97,7 @@ class ChatTest {
 		assertThat(AI.keys).containsExactly("Bearer test-ai-key");
 		JsonNode request = AI.requests.getFirst();
 		assertThat(request.path("model").asString()).isEqualTo("gpt-6-luna");
+		assertThat(request.path("reasoning").path("effort").asString()).isEqualTo("low");
 		assertThat(request.path("store").asBoolean(true)).isFalse();
 		assertThat(request.path("text").path("format").path("strict").asBoolean()).isTrue();
 		assertThat(AI.instructions()).contains("| Mắt biếc | tác giả: Tác giả | danh mục: Văn học | giá: 50.000 ₫"
@@ -269,32 +269,18 @@ class ChatTest {
 		ask("Lại có chỗ").andExpect(status().isOk());
 	}
 
-	@ParameterizedTest
-	@ValueSource(strings = { "503 server_is_overloaded", "500 server_error", "429 rate_limit_exceeded" })
-	void triesAgainAfterAShortFailure(String failure) throws Exception {
-		AtomicInteger attempts = new AtomicInteger();
-		AI.does(() -> attempts.incrementAndGet() == 1 ? error(failure) : FakeAi.reply("Lần hai được"));
-		ask("Câu hỏi").andExpect(status().isOk()).andExpect(jsonPath("$.answer").value("Lần hai được"));
-		attempts.set(-10);
-		AI.does(() -> error(failure));
-		int before = AI.requests.size();
-		unavailable(ask("Câu hỏi"));
-		assertThat(AI.requests).hasSize(before + 2);
-	}
-
-	static Stream<Response> lastingFailures() {
-		return Stream.of(FakeAi.error(401, "invalid_api_key"), FakeAi.error(429, "credit_balance_exhausted"),
+	static Stream<Response> failures() {
+		return Stream.of(FakeAi.error(503, "server_is_overloaded"), FakeAi.error(500, "server_error"),
+				FakeAi.error(429, "rate_limit_exceeded"), FakeAi.error(401, "invalid_api_key"), FakeAi.error(429, "credit_balance_exhausted"),
 				FakeAi.error(429, "project_spend_limit_exceeded"), FakeAi.error(400, "model_not_found"),
 				new Response(200, "<html>"), new Response(200, "{}"), FakeAi.text("Không phải JSON"),
 				FakeAi.text("{\"answer\":\" \",\"bookIds\":[]}"),
-				new Response(200, "{\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"max_output_tokens\"}}"),
-				new Response(200, """
-						{"status":"completed","output":[{"type":"message","content":[{"type":"refusal","refusal":"No"}]}]}"""));
+				FakeAi.refusal(), FakeAi.cutOff());
 	}
 
 	@ParameterizedTest
-	@MethodSource("lastingFailures")
-	void doesNotTryAgainWhenItWouldNotHelp(Response failure) throws Exception {
+	@MethodSource("failures")
+	void asksOnlyOnceWhateverHappens(Response failure) throws Exception {
 		AI.does(() -> failure);
 		unavailable(ask("Câu hỏi"));
 		assertThat(AI.requests).hasSize(1);
@@ -315,6 +301,14 @@ class ChatTest {
 	}
 
 	@Test
+	void stopsWaitingForAnAnswerThatComesInSmallParts() throws Exception {
+		AI.pause = 500;
+		long start = System.nanoTime();
+		unavailable(ask("Câu hỏi"));
+		assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)).isBetween(2900L, 4500L);
+	}
+
+	@Test
 	void logsNeitherQuestionsNorAnswersNorTheKey(CapturedOutput output) throws Exception {
 		AI.answers("Câu trả lời riêng");
 		ask("Câu hỏi riêng").andExpect(status().isOk());
@@ -327,11 +321,6 @@ class ChatTest {
 	@Test
 	void tellsTheWebsiteThatTheAssistantIsOn() throws Exception {
 		mvc.perform(get("/api/store")).andExpect(jsonPath("$.chatOn").value(true));
-	}
-
-	private static Response error(String failure) {
-		String[] parts = failure.split(" ");
-		return FakeAi.error(Integer.parseInt(parts[0]), parts[1]);
 	}
 
 	private static void await(CountDownLatch latch) {

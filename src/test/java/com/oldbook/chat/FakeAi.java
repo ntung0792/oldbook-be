@@ -22,6 +22,8 @@ final class FakeAi {
 
 	final List<JsonNode> requests = new CopyOnWriteArrayList<>();
 	final List<String> keys = new CopyOnWriteArrayList<>();
+	/** The pause after each part of the answer. Zero sends it at once. */
+	volatile long pause;
 	private final HttpServer server;
 	/** Runs for every request, so a test can wait or count in it. */
 	private volatile Supplier<Response> next;
@@ -39,20 +41,26 @@ final class FakeAi {
 			requests.add(JSON.readTree(exchange.getRequestBody().readAllBytes()));
 			Response response = next.get();
 			byte[] body = response.body().getBytes(StandardCharsets.UTF_8);
+			exchange.getResponseHeaders().add("Content-Type", "application/json");
 			exchange.sendResponseHeaders(response.status(), body.length);
-			exchange.getResponseBody().write(body);
+			for (int start = 0; start < body.length; start += pause == 0 ? body.length : 100) {
+				exchange.getResponseBody().write(body, start, Math.min(pause == 0 ? body.length : 100, body.length - start));
+				exchange.getResponseBody().flush();
+				sleep(pause);
+			}
 			exchange.close();
 		});
 		server.start();
 	}
 
 	String url() {
-		return "http://localhost:" + server.getAddress().getPort() + "/v1/responses";
+		return "http://localhost:" + server.getAddress().getPort() + "/v1";
 	}
 
 	void reset() {
 		requests.clear();
 		keys.clear();
+		pause = 0;
 		answers("Chào bạn!");
 	}
 
@@ -70,17 +78,41 @@ final class FakeAi {
 
 	/** A complete answer with this text, which can be wrong. */
 	static Response text(String text) {
+		return response("\"status\":\"completed\"",
+				"{\"type\":\"output_text\",\"text\":%s,\"annotations\":[]}".formatted(JSON.writeValueAsString(text)));
+	}
+
+	static Response refusal() {
+		return response("\"status\":\"completed\"", "{\"type\":\"refusal\",\"refusal\":\"No\"}");
+	}
+
+	/** An answer that would be fine, but the AI says that it had to stop early. */
+	static Response cutOff() {
+		return response("\"status\":\"incomplete\",\"incomplete_details\":{\"reason\":\"max_output_tokens\"}",
+				"{\"type\":\"output_text\",\"text\":\"{\\\"answer\\\":\\\"a\\\",\\\"bookIds\\\":[]}\",\"annotations\":[]}");
+	}
+
+	private static Response response(String status, String content) {
 		return new Response(200, """
-				{"status":"completed","output":[{"type":"reasoning","summary":[]},
-				{"type":"message","role":"assistant","status":"completed",
-				"content":[{"type":"output_text","text":%s,"annotations":[]}]}],
-				"usage":{"input_tokens":7000,"input_tokens_details":{"cached_tokens":6000},"output_tokens":150}}"""
-				.formatted(JSON.writeValueAsString(text)));
+				{"id":"r","object":"response","created_at":1,"model":"gpt-6-luna","parallel_tool_calls":true,"tools":[],
+				"tool_choice":"auto",%s,"output":[{"type":"reasoning","id":"t","summary":[]},
+				{"type":"message","id":"m","role":"assistant","status":"completed","content":[%s]}],
+				"usage":{"input_tokens":7000,"input_tokens_details":{"cached_tokens":6000},"output_tokens":150,
+				"output_tokens_details":{"reasoning_tokens":10},"total_tokens":7150}}""".formatted(status, content));
 	}
 
 	static Response error(int status, String code) {
 		return new Response(status, """
 				{"error":{"code":"%s","type":"x","message":"Incorrect API key provided: test-ai-key"}}""".formatted(code));
+	}
+
+	private static void sleep(long milliseconds) {
+		try {
+			Thread.sleep(milliseconds);
+		}
+		catch (InterruptedException e) {
+			throw new IllegalStateException(e);
+		}
 	}
 
 	/** The rules, the store and the books that the AI got with the only request. */
