@@ -24,7 +24,9 @@ class KnowledgeDocumentTest {
 	private long category;
 
 	@BeforeEach
-	void addCategory() {
+	void prepare() {
+		// Other tests can leave texts of the policies. Their deletion is rolled back too.
+		jdbc.sql("DELETE FROM knowledge_document").update();
 		category = jdbc.sql("INSERT INTO category (name) VALUES ('Tri thức') RETURNING id").query(Long.class).single();
 	}
 

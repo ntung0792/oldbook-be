@@ -20,8 +20,8 @@ spring:
 
   task:
     scheduling:
-      # Two for emails, so a slow mail service never delays the other tasks.
-      pool.size: 3
+      # Two for emails and one for vectors, so a slow service never delays the other tasks.
+      pool.size: 4
 
   jackson:
     deserialization:
@@ -77,6 +77,14 @@ chat:
     model: ${OLLAMA_MODEL:qwen2.5:3b}
     context: ${OLLAMA_CONTEXT:8192}
     timeout: ${OLLAMA_TIMEOUT:20s}
+
+# Turns books and policies into vectors, so the chatbot can search by meaning. Uses the key or address above.
+# Without a provider, the search uses only words.
+embedding:
+  provider: ${EMBEDDING_PROVIDER:}
+  model: ${EMBEDDING_MODEL:}
+  batch-timeout: ${EMBEDDING_BATCH_TIMEOUT:60s}
+  check-every: 5s
 
 photos:
   directory: ${PHOTO_DIR:}

@@ -32,6 +32,9 @@ x-server: &server
     OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-20s}
     CHAT_PROVIDERS: ${CHAT_PROVIDERS:-openai,anthropic,ollama}
     CHAT_TIMEOUT: ${CHAT_TIMEOUT:-25s}
+    EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-}
+    EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+    EMBEDDING_BATCH_TIMEOUT: ${EMBEDDING_BATCH_TIMEOUT:-60s}
     PHOTO_DIR: /photos
     DB_URL: jdbc:postgresql://db:5432/oldbook
     DB_USERNAME: oldbook
