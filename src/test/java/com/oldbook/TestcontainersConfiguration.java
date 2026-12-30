@@ -8,7 +8,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 
-	public static final String POSTGRES_IMAGE = "postgres:18";
+	/** The same as in compose.yaml and deploy/compose.yaml. */
+	public static final String POSTGRES_IMAGE = "pgvector/pgvector:1.0.0-pg18-trixie";
 
 	@Bean
 	@ServiceConnection

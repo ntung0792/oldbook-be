@@ -154,6 +154,11 @@ back.
 **The update with Ollama as a third AI service** changes no data. Copy the new `compose.yaml` into the folder. Without
 `OLLAMA_URL`, nothing changes. See [A model on your own computer](#a-model-on-your-own-computer).
 
+**The update with pgvector** prepares the search by meaning for the assistant. It adds one empty table and changes no other data.
+Copy the new `compose.yaml` into the folder: the database now comes from another image, with the same PostgreSQL and the same
+data. For a rollback, put only the old `SERVER_VERSION` back and **keep the new `compose.yaml`**. With the old database image,
+the store would open, but `backup.sh` would fail.
+
 **The update that lets the owner delete books** changes no data. After a rollback, the older server cannot cancel an order
 that contains a deleted book. Everything else about such an order works.
 
