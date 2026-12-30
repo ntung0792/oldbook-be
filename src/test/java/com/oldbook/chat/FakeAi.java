@@ -23,7 +23,7 @@ final class FakeAi {
 
 	final List<JsonNode> requests = new CopyOnWriteArrayList<>();
 	final List<String> keys = new CopyOnWriteArrayList<>();
-	/** The pause after each part of the answer. Zero sends it at once. */
+	/** The pause after each 20 bytes of the answer, which has more than 500. Zero sends it at once. */
 	volatile long pause;
 	private final HttpServer server;
 	/** Runs for every request, so a test can wait or count in it. */
@@ -49,8 +49,9 @@ final class FakeAi {
 		byte[] body = response.body().getBytes(StandardCharsets.UTF_8);
 		exchange.getResponseHeaders().add("Content-Type", "application/json");
 		exchange.sendResponseHeaders(response.status(), body.length);
-		for (int start = 0; start < body.length; start += pause == 0 ? body.length : 100) {
-			exchange.getResponseBody().write(body, start, Math.min(pause == 0 ? body.length : 100, body.length - start));
+		int part = pause == 0 ? body.length : 20;
+		for (int start = 0; start < body.length; start += part) {
+			exchange.getResponseBody().write(body, start, Math.min(part, body.length - start));
 			exchange.getResponseBody().flush();
 			sleep(pause);
 		}

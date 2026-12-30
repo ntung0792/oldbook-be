@@ -92,7 +92,7 @@ class AiService {
 		throw new UnavailableException("no service answered", false);
 	}
 
-	/** The timeouts of the libraries only end a silence. An answer that comes in small parts could take much longer. */
+	/** The libraries only know the time of their own service. The next one often gets less, because time has passed. */
 	private static <T> T within(Duration limit, Callable<T> request) throws UnavailableException {
 		FutureTask<T> running = new FutureTask<>(request);
 		Thread.ofVirtual().start(running);
