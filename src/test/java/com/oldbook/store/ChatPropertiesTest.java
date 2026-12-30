@@ -1,0 +1,46 @@
+package com.oldbook.store;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.time.Duration;
+import java.util.List;
+
+import com.oldbook.store.ChatProperties.Service;
+import org.junit.jupiter.api.Test;
+
+class ChatPropertiesTest {
+
+	@Test
+	void isOnWhenOneOfTheNamedServicesHasAKey() {
+		assertThat(chat(List.of("openai", "anthropic"), "", "").enabled()).isFalse();
+		assertThat(chat(List.of("openai", "anthropic"), "", "key").enabled()).isTrue();
+		assertThat(chat(List.of("openai"), "", "key").enabled()).isFalse();
+		assertThat(chat(List.of(), "key", "key").enabled()).isFalse();
+	}
+
+	@Test
+	void namesEachServiceOnlyOnce() {
+		assertThat(chat(List.of("openai", "anthropic", "openai"), "key", "key").providers())
+				.containsExactly("openai", "anthropic");
+	}
+
+	@Test
+	void refusesAnUnknownService() {
+		assertThatThrownBy(() -> chat(List.of("openai", "opnai"), "key", "key"))
+				.hasMessageContaining("CHAT_PROVIDERS can contain only");
+	}
+
+	@Test
+	void neverShowsAKey() {
+		assertThat(chat(List.of("openai"), "secret-one", "secret-two").toString()).doesNotContain("secret");
+		assertThatThrownBy(() -> chat(List.of("openai"), "key", "secrét")).hasMessageContaining("ANTHROPIC_API_KEY")
+				.hasMessageNotContaining("secr");
+	}
+
+	private static ChatProperties chat(List<String> providers, String openAiKey, String anthropicKey) {
+		Duration second = Duration.ofSeconds(1);
+		return new ChatProperties(providers, second, new Service(openAiKey, "model", "url", second),
+				new Service(anthropicKey, "model", "url", second));
+	}
+}

@@ -8,11 +8,12 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 
+import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Answers on this computer in the form of OpenAI's Responses API, and remembers what it was asked. */
+/** Answers on this computer in the form of OpenAI or Anthropic, and remembers what it was asked. */
 final class FakeAi {
 
 	record Response(int status, String body) {
@@ -36,25 +37,33 @@ final class FakeAi {
 			throw new IllegalStateException(e);
 		}
 		server.setExecutor(Executors.newCachedThreadPool(Thread.ofPlatform().daemon().factory()));
-		server.createContext("/v1/responses", exchange -> {
-			keys.add(exchange.getRequestHeaders().getFirst("Authorization"));
-			requests.add(JSON.readTree(exchange.getRequestBody().readAllBytes()));
-			Response response = next.get();
-			byte[] body = response.body().getBytes(StandardCharsets.UTF_8);
-			exchange.getResponseHeaders().add("Content-Type", "application/json");
-			exchange.sendResponseHeaders(response.status(), body.length);
-			for (int start = 0; start < body.length; start += pause == 0 ? body.length : 100) {
-				exchange.getResponseBody().write(body, start, Math.min(pause == 0 ? body.length : 100, body.length - start));
-				exchange.getResponseBody().flush();
-				sleep(pause);
-			}
-			exchange.close();
-		});
+		server.createContext("/v1/responses", this::answer);
+		server.createContext("/v1/messages", this::answer);
 		server.start();
 	}
 
+	private void answer(HttpExchange exchange) throws IOException {
+		keys.add(exchange.getRequestHeaders().getFirst("Authorization"));
+		requests.add(JSON.readTree(exchange.getRequestBody().readAllBytes()));
+		Response response = next.get();
+		byte[] body = response.body().getBytes(StandardCharsets.UTF_8);
+		exchange.getResponseHeaders().add("Content-Type", "application/json");
+		exchange.sendResponseHeaders(response.status(), body.length);
+		for (int start = 0; start < body.length; start += pause == 0 ? body.length : 100) {
+			exchange.getResponseBody().write(body, start, Math.min(pause == 0 ? body.length : 100, body.length - start));
+			exchange.getResponseBody().flush();
+			sleep(pause);
+		}
+		exchange.close();
+	}
+
+	/** The address as in the settings for OpenAI. */
 	String url() {
-		return "http://localhost:" + server.getAddress().getPort() + "/v1";
+		return anthropicUrl() + "/v1";
+	}
+
+	String anthropicUrl() {
+		return "http://localhost:" + server.getAddress().getPort();
 	}
 
 	void reset() {
@@ -99,6 +108,20 @@ final class FakeAi {
 				{"type":"message","id":"m","role":"assistant","status":"completed","content":[%s]}],
 				"usage":{"input_tokens":7000,"input_tokens_details":{"cached_tokens":6000},"output_tokens":150,
 				"output_tokens_details":{"reasoning_tokens":10},"total_tokens":7150}}""".formatted(status, content));
+	}
+
+	/** An answer of Anthropic. It has no content when "stop" is "refusal". */
+	static Response anthropic(String stop, String text) {
+		String content = stop.equals("refusal") ? ""
+				: "{\"type\":\"text\",\"text\":%s}".formatted(JSON.writeValueAsString(text));
+		return new Response(200, """
+				{"id":"m","type":"message","role":"assistant","model":"claude-haiku-5-5","content":[%s],
+				"stop_reason":"%s","usage":{"input_tokens":900,"output_tokens":80}}""".formatted(content, stop));
+	}
+
+	static Response anthropicError(int status, String type) {
+		return new Response(status, """
+				{"type":"error","error":{"type":"%s","message":"invalid bearer token: test-anthropic-key"}}""".formatted(type));
 	}
 
 	static Response error(int status, String code) {

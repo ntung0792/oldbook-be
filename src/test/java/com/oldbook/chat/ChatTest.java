@@ -50,7 +50,7 @@ class ChatTest {
 	static void settings(DynamicPropertyRegistry registry) {
 		registry.add("chat.openai.key", () -> "test-ai-key");
 		registry.add("chat.openai.url", AI::url);
-		registry.add("chat.timeout", () -> "PT3S");
+		registry.add("chat.openai.timeout", () -> "3s");
 	}
 
 	@Autowired

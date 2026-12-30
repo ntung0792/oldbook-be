@@ -8,6 +8,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import com.oldbook.chat.AiProviders.Provider;
 import com.oldbook.store.ChatProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,8 +24,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Asks the AI through Spring AI and checks its answer. The log says how it went, but never contains a question, an
- * answer or a key.
+ * Asks the AI services one after the other through Spring AI, until one gives a usable answer. The log says how it went,
+ * but never contains a question, an answer or a key.
  */
 @Component
 class AiService {
@@ -40,8 +41,11 @@ class AiService {
 	/** There is no usable answer. The reason is only for the log. */
 	static class UnavailableException extends Exception {
 
-		UnavailableException(String reason) {
+		private final boolean askNext;
+
+		UnavailableException(String reason, boolean askNext) {
 			super(reason);
+			this.askNext = askNext;
 		}
 	}
 
@@ -57,22 +61,35 @@ class AiService {
 		this.json = json;
 	}
 
-	/** Asks once. */
+	/** Asks each service at most once. All together get as much time as a visitor waits. */
 	Reply ask(String instructions, List<Message> messages) throws UnavailableException {
-		long start = System.nanoTime();
-		try {
-			ChatResponse response = within(timeout, () -> providers.openAi().prompt().system(instructions)
-					.messages(messages.stream().map(AiService::forSpring).toList()).call().chatResponse());
-			Reply reply = reply(response);
-			Usage usage = response.getMetadata().getUsage();
-			log.info("Chat: answered after {}ms, tokens in {} (cached {}), out {}", milliseconds(start),
-					usage.getPromptTokens(), usage.getCacheReadInputTokens(), usage.getCompletionTokens());
-			return reply;
+		List<org.springframework.ai.chat.messages.Message> conversation = messages.stream().map(AiService::forSpring)
+				.toList();
+		long end = System.nanoTime() + timeout.toNanos();
+		for (Provider provider : providers.active()) {
+			Duration left = Duration.ofNanos(end - System.nanoTime());
+			if (!left.isPositive()) {
+				break;
+			}
+			long start = System.nanoTime();
+			try {
+				ChatResponse response = within(left.compareTo(provider.timeout()) < 0 ? left : provider.timeout(),
+						() -> provider.client().prompt().system(instructions).messages(conversation).call().chatResponse());
+				Reply reply = reply(response);
+				Usage usage = response.getMetadata().getUsage();
+				log.info("Chat: {} answered after {}ms, tokens in {} (cached {}), out {}", provider.name(),
+						milliseconds(start), usage.getPromptTokens(), usage.getCacheReadInputTokens(),
+						usage.getCompletionTokens());
+				return reply;
+			}
+			catch (UnavailableException e) {
+				log.warn("Chat: no answer from {} after {}ms: {}", provider.name(), milliseconds(start), e.getMessage());
+				if (!e.askNext) {
+					throw e;
+				}
+			}
 		}
-		catch (UnavailableException e) {
-			log.warn("Chat: no answer after {}ms: {}", milliseconds(start), e.getMessage());
-			throw e;
-		}
+		throw new UnavailableException("no service answered", false);
 	}
 
 	/** The timeouts of the libraries only end a silence. An answer that comes in small parts could take much longer. */
@@ -83,14 +100,14 @@ class AiService {
 			return running.get(limit.toNanos(), TimeUnit.NANOSECONDS);
 		}
 		catch (TimeoutException e) {
-			throw new UnavailableException("too slow");
+			throw new UnavailableException("too slow", true);
 		}
 		catch (ExecutionException e) {
-			throw new UnavailableException(AiProviders.reason(e.getCause()));
+			throw new UnavailableException(AiProviders.reason(e.getCause()), !AiProviders.isRefusal(e.getCause()));
 		}
 		catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
-			throw new UnavailableException("stopped");
+			throw new UnavailableException("stopped", false);
 		}
 		finally {
 			// Ends the request when nobody waits for it any more. Does nothing after an answer.
@@ -105,18 +122,18 @@ class AiService {
 
 	private Reply reply(ChatResponse response) throws UnavailableException {
 		Generation result = response == null ? null : response.getResult();
-		if (result == null) {
-			throw new UnavailableException("empty answer");
+		// Spring AI gives no result at all when Anthropic refuses.
+		if (result == null || result.getMetadata().getFinishReasonCategory() == FinishReasonCategory.FILTERED) {
+			// What one AI refuses is not given to another.
+			throw new UnavailableException("refused", false);
 		}
-		FinishReasonCategory end = result.getMetadata().getFinishReasonCategory();
-		if (end != FinishReasonCategory.COMPLETED) {
-			// FILTERED means refused, and TRUNCATED means too long.
-			throw new UnavailableException("answer " + end);
+		if (result.getMetadata().getFinishReasonCategory() != FinishReasonCategory.COMPLETED) {
+			throw new UnavailableException("answer " + result.getMetadata().getFinishReasonCategory(), true);
 		}
 		JsonNode reply = read(result.getOutput().getText());
 		String answer = reply.path("answer").asString("").strip();
 		if (answer.isEmpty()) {
-			throw new UnavailableException("unusable answer");
+			throw new UnavailableException("unusable answer", true);
 		}
 		return new Reply(answer, reply.path("bookIds").valueStream().filter(JsonNode::canConvertToLong)
 				.map(JsonNode::asLong).toList());

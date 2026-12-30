@@ -147,6 +147,10 @@ verified again.
 The server may now use 1,200 MB of memory instead of 1,000. For a rollback, put the old `compose.yaml` and the old name
 back.
 
+**The update with Anthropic as a second AI service** changes no data. Copy the new `compose.yaml` into the folder. Without
+`ANTHROPIC_API_KEY` in `.env`, only OpenAI answers, now within 8 seconds instead of 25. For a rollback, put the old
+`compose.yaml` back.
+
 **The update that lets the owner delete books** changes no data. After a rollback, the older server cannot cancel an order
 that contains a deleted book. Everything else about such an order works.
 
@@ -216,24 +220,30 @@ sign in until it is back. Their accounts and orders stay.
 
 ## AI assistant
 
-This is optional. With it, visitors can ask questions about books and the store on the website. The answers come from the
-AI service of OpenAI, which costs money for every question. Without it, the website shows no chat.
+This is optional. With it, visitors can ask questions about books and the store on the website. The answers come from
+OpenAI or Anthropic, which cost money for every question. One of them is enough. With both, the second one answers when the
+first one fails. Without any, the website shows no chat.
 
-1. In your OpenAI account, make a project only for the store. Give it a hard spending limit, for example 10 USD a month,
-   and leave automatic recharging off. An alert alone does not stop the spending.
-2. Create a key in this project. It is a secret: whoever knows it can spend your credit.
-3. Fill in `.env`:
+1. In your account at OpenAI, make a project only for the store, and at Anthropic a workspace. Give each a hard spending
+   limit, for example 10 USD a month, and leave automatic recharging off. An alert alone does not stop the spending.
+2. Create a key in this project or workspace. It is a secret: whoever knows it can spend your credit.
+3. Fill in `.env`. Leave the key of a service empty that you do not use:
 
    ```
    OPENAI_API_KEY=the key
-   OPENAI_MODEL=gpt-6-luna
+   ANTHROPIC_API_KEY=the key
+   CHAT_PROVIDERS=openai,anthropic
    ```
 
+   `CHAT_PROVIDERS` is the order. To use only one service, name only that one.
 4. Run `docker compose up -d --wait` and ask a question on the website.
 
-The server answers at most 200 questions in 24 hours, and 20 an hour from one visitor. It sends OpenAI the question, the
+The server answers at most 200 questions in 24 hours, and 20 an hour from one visitor. It sends the service the question, the
 last four questions and answers, the books for sale and the public details of the store. Phone numbers and email addresses
 in questions are hidden first. Orders, accounts and bank details are never sent, and the server saves no conversations.
+
+A service gets 8 seconds for its answer, and all together get 25. Each is asked only once for a question. A question that
+one service refuses is not given to the next. When none answers, the chat shows the phone number of the store.
 
 When the assistant does not answer, the shop works as usual. The reason is in the log, without the question:
 
@@ -241,8 +251,9 @@ When the assistant does not answer, the shop works as usual. The reason is in th
 docker compose logs api | grep Chat:
 ```
 
-`status 401` means a wrong key. `credit_balance_exhausted` or `spend_limit_exceeded` means that the money is used up.
-To turn the assistant off, leave `OPENAI_API_KEY` empty and run `docker compose up -d --wait`.
+The log names the service. `status 401` means a wrong key. The money is used up when OpenAI says `credit_balance_exhausted`
+or `spend_limit_exceeded`, or Anthropic `billing_error`. Look at the credit in your account as well when Anthropic says
+`status 400 invalid_request_error`. To turn the assistant off, leave both keys empty and run `docker compose up -d --wait`.
 
 ## Reset the owner password
 

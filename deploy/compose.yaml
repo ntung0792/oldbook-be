@@ -22,6 +22,12 @@ x-server: &server
     STORE_URL: ${STORE_URL:-}
     OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6-luna}
+    OPENAI_TIMEOUT: ${OPENAI_TIMEOUT:-8s}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-5-5}
+    ANTHROPIC_TIMEOUT: ${ANTHROPIC_TIMEOUT:-8s}
+    CHAT_PROVIDERS: ${CHAT_PROVIDERS:-openai,anthropic}
+    CHAT_TIMEOUT: ${CHAT_TIMEOUT:-25s}
     PHOTO_DIR: /photos
     DB_URL: jdbc:postgresql://db:5432/oldbook
     DB_USERNAME: oldbook
