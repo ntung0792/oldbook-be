@@ -2,16 +2,20 @@ package com.oldbook.store;
 
 import java.sql.Types;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class StoreService {
 
 	private final JdbcClient jdbc;
+	private final ApplicationEventPublisher events;
 
-	StoreService(JdbcClient jdbc) {
+	StoreService(JdbcClient jdbc, ApplicationEventPublisher events) {
 		this.jdbc = jdbc;
+		this.events = events;
 	}
 
 	public StoreSettings settings() {
@@ -35,6 +39,7 @@ public class StoreService {
 	 * it.
 	 * @param policies null keeps the saved text, because older versions of the website do not send it. Blank removes it.
 	 */
+	@Transactional
 	void save(String name, String address, String phone, String email, Integer deliveryFee,
 			Integer freeDeliveryFrom, BankDetails bank, String policies) {
 		BankDetails saved = bank == null ? BankDetails.EMPTY : bank;
@@ -63,6 +68,7 @@ public class StoreService {
 				.param("keepPolicies", policies == null)
 				.param("policies", textOrNull(policies))
 				.update();
+		events.publishEvent(new SettingsSaved());
 	}
 
 	private static String textOrNull(String text) {

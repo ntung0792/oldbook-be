@@ -7,8 +7,10 @@ import com.oldbook.common.Text;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,9 +29,11 @@ class CategoryController {
 	}
 
 	private final CategoryRepository categories;
+	private final ApplicationEventPublisher events;
 
-	CategoryController(CategoryRepository categories) {
+	CategoryController(CategoryRepository categories, ApplicationEventPublisher events) {
 		this.categories = categories;
+		this.events = events;
 	}
 
 	@GetMapping
@@ -45,10 +49,12 @@ class CategoryController {
 
 	@PutMapping("/{id}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@Transactional
 	void rename(@PathVariable long id, @Valid @RequestBody CategoryInput input) {
 		Category category = categories.findById(id).orElseThrow(ApiException::notFound);
 		category.setName(Text.clean(input.name()));
 		save(category);
+		events.publishEvent(new CategoryRenamed(id));
 	}
 
 	@DeleteMapping("/{id}")
@@ -65,7 +71,7 @@ class CategoryController {
 
 	private void save(Category category) {
 		try {
-			categories.save(category);
+			categories.saveAndFlush(category);
 		}
 		catch (DataIntegrityViolationException e) {
 			// The database allows each name once, regardless of upper and lower case.
