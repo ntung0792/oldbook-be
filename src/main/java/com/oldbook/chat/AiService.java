@@ -65,11 +65,16 @@ class AiService {
 	Reply ask(String instructions, List<Message> messages) throws UnavailableException {
 		List<org.springframework.ai.chat.messages.Message> conversation = messages.stream().map(AiService::forSpring)
 				.toList();
+		int length = instructions.length() + messages.stream().mapToInt(message -> message.content().length()).sum();
 		long end = System.nanoTime() + timeout.toNanos();
 		for (Provider provider : providers.active()) {
 			Duration left = Duration.ofNanos(end - System.nanoTime());
 			if (!left.isPositive()) {
 				break;
+			}
+			if (length > provider.longestText()) {
+				log.warn("Chat: {} not asked, because {} characters are too long for it", provider.name(), length);
+				continue;
 			}
 			long start = System.nanoTime();
 			try {

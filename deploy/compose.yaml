@@ -26,7 +26,11 @@ x-server: &server
     ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-5-5}
     ANTHROPIC_TIMEOUT: ${ANTHROPIC_TIMEOUT:-8s}
-    CHAT_PROVIDERS: ${CHAT_PROVIDERS:-openai,anthropic}
+    OLLAMA_URL: ${OLLAMA_URL:-}
+    OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+    OLLAMA_CONTEXT: ${OLLAMA_CONTEXT:-8192}
+    OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-20s}
+    CHAT_PROVIDERS: ${CHAT_PROVIDERS:-openai,anthropic,ollama}
     CHAT_TIMEOUT: ${CHAT_TIMEOUT:-25s}
     PHOTO_DIR: /photos
     DB_URL: jdbc:postgresql://db:5432/oldbook
@@ -59,6 +63,9 @@ services:
 
   api:
     <<: [*common, *server]
+    networks: [default, ollama]
+    # The name of this computer, for an Ollama that is installed on it without Docker.
+    extra_hosts: ["host.docker.internal:host-gateway"]
     healthcheck:
       test: ["CMD", "curl", "-fs", "http://localhost:8080/api/health"]
       start_period: 90s
@@ -83,7 +90,36 @@ services:
       interval: 30s
     mem_limit: 256m
 
+  # Optional: an AI model on this computer. Starts only with COMPOSE_PROFILES=ollama. It has no password, so no port is
+  # open, and only the server is in its network.
+  ollama:
+    <<: *common
+    profiles: [ollama]
+    image: ollama/ollama:0.40.26
+    environment:
+      # The same as the server asks for. Otherwise the model would be loaded again for the first question.
+      OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT:-8192}
+      # The model stays in memory. One question at a time, and two can wait.
+      OLLAMA_KEEP_ALIVE: "-1"
+      OLLAMA_NUM_PARALLEL: 1
+      OLLAMA_MAX_QUEUE: 2
+      # As many threads as cores below. Otherwise it starts one for every core of the computer and gets very slow.
+      LLAMA_ARG_THREADS: ${OLLAMA_CPUS:-3}
+      # Never uses models on the computers of Ollama.
+      OLLAMA_NO_CLOUD: 1
+    volumes:
+      - ollama:/root/.ollama
+    networks: [ollama]
+    cpus: ${OLLAMA_CPUS:-3}
+    mem_limit: ${OLLAMA_MEMORY:-4g}
+    # Without swap, so it is stopped at its limit and does not slow down the whole computer.
+    memswap_limit: ${OLLAMA_MEMORY:-4g}
+
+networks:
+  ollama:
+
 volumes:
   db:
   photos:
   certificates:
+  ollama:

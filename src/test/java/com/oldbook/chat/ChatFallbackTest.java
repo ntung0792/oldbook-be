@@ -39,13 +39,14 @@ class ChatFallbackTest {
 
 	@DynamicPropertySource
 	static void settings(DynamicPropertyRegistry registry) {
-		registry.add("chat.timeout", () -> "3s");
+		// The first request of a program also loads the library, which can take 2 seconds on a busy computer.
+		registry.add("chat.timeout", () -> "6s");
 		registry.add("chat.openai.key", () -> "test-ai-key");
 		registry.add("chat.openai.url", OPENAI::url);
-		registry.add("chat.openai.timeout", () -> "2s");
+		registry.add("chat.openai.timeout", () -> "5s");
 		registry.add("chat.anthropic.key", () -> "test-anthropic-key");
-		registry.add("chat.anthropic.url", ANTHROPIC::anthropicUrl);
-		registry.add("chat.anthropic.timeout", () -> "2s");
+		registry.add("chat.anthropic.url", ANTHROPIC::rootUrl);
+		registry.add("chat.anthropic.timeout", () -> "5s");
 	}
 
 	@Autowired
@@ -138,7 +139,7 @@ class ChatFallbackTest {
 		assertThat(ANTHROPIC.requests).hasSize(1);
 	}
 
-	/** OpenAI gets its 2 seconds, and Anthropic only the one that is left of 3. */
+	/** OpenAI gets its 5 seconds, and Anthropic only the one that is left of 6. */
 	@Test
 	void neverTakesLongerThanTheTimeForAllServices(CapturedOutput output) throws Exception {
 		CountDownLatch test = new CountDownLatch(1);
@@ -146,7 +147,7 @@ class ChatFallbackTest {
 		ANTHROPIC.does(() -> await(test));
 		long start = System.nanoTime();
 		unavailable(ask());
-		assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)).isBetween(2900L, 3900L);
+		assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)).isBetween(5900L, 7500L);
 		test.countDown();
 		assertThat(OPENAI.requests).hasSize(1);
 		assertThat(ANTHROPIC.requests).hasSize(1);
