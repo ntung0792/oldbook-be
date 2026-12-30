@@ -50,14 +50,14 @@ Docker must be running, because the tests use a real PostgreSQL.
 | `TOKEN_KEY` | Another random secret of at least 32 characters. It signs the access tokens, so whoever knows it can sign in as anybody. Changing it signs nobody out, because browsers then ask for a new token. Required. |
 | `GOOGLE_CLIENT_ID` | Lets customers sign in with Google. It is not a secret. Without it, Google sign-in is off. See the [deploy guide](deploy/README.md#sign-in-with-google). |
 | `OPENAI_API_KEY` | Lets an AI assistant answer visitors' questions. It is a secret. Without it, the assistant is off. See the [deploy guide](deploy/README.md#ai-assistant). |
-| `CHAT_MODEL` | The AI model. The default is `gpt-6-luna`. |
+| `OPENAI_MODEL` | The AI model. The default is `gpt-6-luna`. |
 | `PHOTO_DIR` | The folder for uploaded photos. The web server shows it under `/photos`. Required. |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | The database connection. Required. |
 
 The `local` profile sets all of these for development. It keeps photos in `local-photos` and shows them
 itself.
 
-Photos need the most memory. With a heap of 512 MB (`-Xmx512m`) and a limit of 1,000 MB for the whole program, the
+Photos need the most memory. With a heap of 512 MB (`-Xmx512m`) and a limit of 1,200 MB for the whole program, the
 largest allowed photos were processed without problems.
 
 ## Forgotten owner password

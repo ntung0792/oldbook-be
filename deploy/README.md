@@ -142,6 +142,11 @@ for a new password go only to verified ones. Customers verify their address in t
 the Google account that has the same address. After a rollback, the older server sends links to addresses that are not
 verified again.
 
+**The update to Spring AI** changes no data. The setting `CHAT_MODEL` is now called `OPENAI_MODEL`. Copy the new
+`compose.yaml` into the folder, and rename the setting in `.env` if it is there. Without it, the model is `gpt-6-luna`.
+The server may now use 1,200 MB of memory instead of 1,000. For a rollback, put the old `compose.yaml` and the old name
+back.
+
 **The update that lets the owner delete books** changes no data. After a rollback, the older server cannot cancel an order
 that contains a deleted book. Everything else about such an order works.
 
@@ -221,7 +226,7 @@ AI service of OpenAI, which costs money for every question. Without it, the webs
 
    ```
    OPENAI_API_KEY=the key
-   CHAT_MODEL=gpt-6-luna
+   OPENAI_MODEL=gpt-6-luna
    ```
 
 4. Run `docker compose up -d --wait` and ask a question on the website.
@@ -398,17 +403,17 @@ emails and that copy.
 
 ## Memory
 
-Measured on 2026-12-27 with one store. During the test, photos of 60 megapixels were uploaded without a pause,
-and 8 visitors loaded the book list without a pause.
+Measured with one store: the server on 2026-12-30, the other parts on 2026-12-27. During the test of the server, photos of
+60 megapixels were uploaded without a pause, 60 visitors loaded pages, and three asked the AI assistant, all at once.
 
 | Part | Highest use | Limit |
 |---|---|---|
-| Server | 889 MB | 1,000 MB |
+| Server | 1,097 MB | 1,200 MB |
 | Database | 131 MB | 256 MB |
 | Website | 51 MB | 128 MB |
-| **Total** | **1,071 MB** | **1,384 MB** |
+| **Total** | **1,279 MB** | **1,584 MB** |
 
-One store fits on a server with 2 GB, which leaves about 600 MB for the system. The test ran on a development computer,
+One store fits on a server with 2 GB, which leaves about 400 MB for the system. The test ran on a development computer,
 not on such a server. Add 2 GB of swap as a safety margin:
 
 ```sh
