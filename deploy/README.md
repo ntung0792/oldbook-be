@@ -151,6 +151,9 @@ back.
 `ANTHROPIC_API_KEY` in `.env`, only OpenAI answers, now within 8 seconds instead of 25. For a rollback, put the old
 `compose.yaml` back.
 
+**The update with Ollama as a third AI service** changes no data. Copy the new `compose.yaml` into the folder. Without
+`OLLAMA_URL`, nothing changes. See [A model on your own computer](#a-model-on-your-own-computer).
+
 **The update that lets the owner delete books** changes no data. After a rollback, the older server cannot cancel an order
 that contains a deleted book. Everything else about such an order works.
 
@@ -222,7 +225,8 @@ sign in until it is back. Their accounts and orders stay.
 
 This is optional. With it, visitors can ask questions about books and the store on the website. The answers come from
 OpenAI or Anthropic, which cost money for every question. One of them is enough. With both, the second one answers when the
-first one fails. Without any, the website shows no chat.
+first one fails. A [model on your own computer](#a-model-on-your-own-computer) can be the last one. Without any, the
+website shows no chat.
 
 1. In your account at OpenAI, make a project only for the store, and at Anthropic a workspace. Give each a hard spending
    limit, for example 10 USD a month, and leave automatic recharging off. An alert alone does not stop the spending.
@@ -232,7 +236,7 @@ first one fails. Without any, the website shows no chat.
    ```
    OPENAI_API_KEY=the key
    ANTHROPIC_API_KEY=the key
-   CHAT_PROVIDERS=openai,anthropic
+   CHAT_PROVIDERS=openai,anthropic,ollama
    ```
 
    `CHAT_PROVIDERS` is the order. To use only one service, name only that one.
@@ -242,7 +246,7 @@ The server answers at most 200 questions in 24 hours, and 20 an hour from one vi
 last four questions and answers, the books for sale and the public details of the store. Phone numbers and email addresses
 in questions are hidden first. Orders, accounts and bank details are never sent, and the server saves no conversations.
 
-A service gets 8 seconds for its answer, and all together get 25. Each is asked only once for a question. A question that
+A service gets 8 seconds for its answer, Ollama 20, and all together 25. Each is asked only once for a question. A question that
 one service refuses is not given to the next. When none answers, the chat shows the phone number of the store.
 
 When the assistant does not answer, the shop works as usual. The reason is in the log, without the question:
@@ -253,7 +257,64 @@ docker compose logs api | grep Chat:
 
 The log names the service. `status 401` means a wrong key. The money is used up when OpenAI says `credit_balance_exhausted`
 or `spend_limit_exceeded`, or Anthropic `billing_error`. Look at the credit in your account as well when Anthropic says
-`status 400 invalid_request_error`. To turn the assistant off, leave both keys empty and run `docker compose up -d --wait`.
+`status 400 invalid_request_error`. To turn the assistant off, leave both keys and `OLLAMA_URL` empty and run
+`docker compose up -d --wait`.
+
+### A model on your own computer
+
+This is optional too. [Ollama](https://ollama.com) runs an AI model on the computer of the store, without a key and without
+costs for each question. It is weaker than the services above and much slower without a graphics card, so ask it last.
+
+**Check the licence first.** The preset `qwen2.5:3b` is only for development and tests: its licence does not cover commercial
+use. For a store, choose a model whose licence allows it, and check exactly that model and version.
+
+**Switch on**
+
+1. Fill in `.env`:
+
+   ```
+   COMPOSE_PROFILES=ollama
+   OLLAMA_URL=http://ollama:11434
+   OLLAMA_MODEL=the model
+   ```
+
+   `OLLAMA_MEMORY` and `OLLAMA_CPUS` limit what it may use. Leave at least one core for the store.
+2. Start Ollama and download the model, a few GB. Then start the rest:
+
+   ```sh
+   docker compose up -d ollama
+   docker compose exec ollama ollama pull the-model
+   docker compose up -d --wait
+   ```
+
+3. Load the model, also after every restart of the computer. Otherwise the first visitor waits for it:
+
+   ```sh
+   docker compose exec ollama ollama run the-model "" > /dev/null
+   ```
+
+4. Ask questions on the website and look at the times in the log (`docker compose logs api | grep Chat:`). To test only Ollama,
+   set `CHAT_PROVIDERS=ollama` for this time.
+
+**Expect slow answers without a graphics card.** With `qwen2.5:3b`, 3 cores of a fast laptop and 34 books, the first answer
+took 53 seconds, and the next one 8, because Ollama remembers the text that it has already read. Until it has read
+everything once, visitors get the usual error after `OLLAMA_TIMEOUT`. It reads the books again when one of them changes. If
+most answers are too slow on your server, switch Ollama off. It used 2.5 GB of memory.
+
+**Change the model:** download the new one as in step 2, change `OLLAMA_MODEL`, and run `docker compose up -d --wait`. Delete
+the old one with `docker compose exec ollama ollama rm the-old-model`.
+
+**Switch off:** `docker compose stop ollama`, then empty `COMPOSE_PROFILES` and `OLLAMA_URL`, and run
+`docker compose up -d --wait`.
+
+**An Ollama that is already installed on the computer** can be used instead, so there is only one. Leave `COMPOSE_PROFILES`
+empty and set `OLLAMA_URL=http://host.docker.internal:11434`. On Linux, Ollama must also listen for Docker, which its setting
+`OLLAMA_HOST` does. It has no password, so the firewall must close port 11434 to the internet. The limits in `.env` do not
+apply to it: set them in its system service, with `CPUQuota=300%` and `MemoryMax=4G`, for example.
+
+The log says why Ollama gave no answer: `status 404` means that the model is not downloaded, `status 503` that it is busy,
+and `ResourceAccessException` or `ConnectException` that it does not run. With `not asked`, the text was too long for
+`OLLAMA_CONTEXT`. A higher value needs more memory.
 
 ## Reset the owner password
 
@@ -419,10 +480,12 @@ Measured with one store: the server on 2026-12-30, the other parts on 2026-12-27
 
 | Part | Highest use | Limit |
 |---|---|---|
-| Server | 1,097 MB | 1,200 MB |
+| Server | 1,171 MB | 1,200 MB |
 | Database | 131 MB | 256 MB |
 | Website | 51 MB | 128 MB |
-| **Total** | **1,279 MB** | **1,584 MB** |
+| **Total** | **1,353 MB** | **1,584 MB** |
+
+Ollama is not included. It gets up to 4 GB more and needs a server with 4 cores and at least 8 GB.
 
 One store fits on a server with 2 GB, which leaves about 400 MB for the system. The test ran on a development computer,
 not on such a server. Add 2 GB of swap as a safety margin:

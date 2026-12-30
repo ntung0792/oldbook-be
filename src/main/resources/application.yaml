@@ -56,9 +56,10 @@ mail:
   encrypted: true
   check-every: PT5S
 
-# The AI assistant that answers visitors' questions. A service without a key is skipped. Without any, the chat is off.
+# The AI assistant that answers visitors' questions. A service without a key is skipped, and Ollama without an address.
+# Without any, the chat is off.
 chat:
-  providers: ${CHAT_PROVIDERS:openai,anthropic}
+  providers: ${CHAT_PROVIDERS:openai,anthropic,ollama}
   timeout: ${CHAT_TIMEOUT:25s}
   openai:
     key: ${OPENAI_API_KEY:}
@@ -70,6 +71,12 @@ chat:
     model: ${ANTHROPIC_MODEL:claude-haiku-5-5}
     url: https://api.anthropic.com
     timeout: ${ANTHROPIC_TIMEOUT:8s}
+  ollama:
+    url: ${OLLAMA_URL:}
+    # Only for development and tests. Its licence does not cover commercial use.
+    model: ${OLLAMA_MODEL:qwen2.5:3b}
+    context: ${OLLAMA_CONTEXT:8192}
+    timeout: ${OLLAMA_TIMEOUT:20s}
 
 photos:
   directory: ${PHOTO_DIR:}

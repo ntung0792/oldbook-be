@@ -49,10 +49,12 @@ Docker must be running, because the tests use a real PostgreSQL.
 | `VISITOR_KEY` | A random secret of at least 32 characters. It keeps visitors' network addresses anonymous. Required. |
 | `TOKEN_KEY` | Another random secret of at least 32 characters. It signs the access tokens, so whoever knows it can sign in as anybody. Changing it signs nobody out, because browsers then ask for a new token. Required. |
 | `GOOGLE_CLIENT_ID` | Lets customers sign in with Google. It is not a secret. Without it, Google sign-in is off. See the [deploy guide](deploy/README.md#sign-in-with-google). |
-| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Let an AI assistant answer visitors' questions. They are secrets. A service without a key is skipped. Without any key, the assistant is off. See the [deploy guide](deploy/README.md#ai-assistant). |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Let an AI assistant answer visitors' questions. They are secrets. A service without a key is skipped. Without any service, the assistant is off. See the [deploy guide](deploy/README.md#ai-assistant). |
 | `OPENAI_MODEL`, `ANTHROPIC_MODEL` | The AI models. The defaults are `gpt-6-luna` and `claude-haiku-5-5`. |
-| `CHAT_PROVIDERS` | The order in which the services are asked. The default is `openai,anthropic`. |
-| `OPENAI_TIMEOUT`, `ANTHROPIC_TIMEOUT`, `CHAT_TIMEOUT` | The longest time for each service, and for all together. The defaults are `8s`, `8s` and `25s`. |
+| `OLLAMA_URL` | Where [Ollama](https://ollama.com) runs a model on your own computer, for example `http://localhost:11434`. Without it, Ollama is skipped. |
+| `OLLAMA_MODEL`, `OLLAMA_CONTEXT` | Its model, and how many tokens that can read and write for one question. The defaults are `qwen2.5:3b`, whose licence does not cover commercial use, and `8192`. |
+| `CHAT_PROVIDERS` | The order in which the services are asked. The default is `openai,anthropic,ollama`. |
+| `OPENAI_TIMEOUT`, `ANTHROPIC_TIMEOUT`, `OLLAMA_TIMEOUT`, `CHAT_TIMEOUT` | The longest time for each service, and for all together. The defaults are `8s`, `8s`, `20s` and `25s`. |
 | `PHOTO_DIR` | The folder for uploaded photos. The web server shows it under `/photos`. Required. |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | The database connection. Required. |
 
@@ -107,8 +109,9 @@ and attempt limits. The rules for changing an order are in `order/Order.java`. D
 
 ## How the AI assistant works
 
-- `POST /api/chat` answers one question with one request to OpenAI. The code is in the package `chat`, and only
-  `AiService` knows OpenAI.
+- `POST /api/chat` answers one question through [Spring AI](https://docs.spring.io/spring-ai/reference/). `AiService`
+  asks OpenAI, Anthropic and Ollama one after the other until one answers, each at most once. Only `AiProviders` knows
+  what is different between them.
 - The AI reads its rules (`src/main/resources/chat/instructions.txt`), the public details of the store, the policies and
   the books for sale. With more than 100 books, `BookChooser` chooses the 100 that match the question best.
 - The AI returns a text and the numbers of the books it recommends. Unknown numbers are dropped, and the cards come from

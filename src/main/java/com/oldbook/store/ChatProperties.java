@@ -12,10 +12,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param timeout the longest time that a visitor waits for an answer, however many services are asked
  */
 @ConfigurationProperties("chat")
-public record ChatProperties(List<String> providers, Duration timeout, Service openai, Service anthropic) {
+public record ChatProperties(List<String> providers, Duration timeout, Service openai, Service anthropic,
+		Ollama ollama) {
 
 	/**
-	 * One AI service.
+	 * An AI service that needs a key.
 	 *
 	 * @param key a secret. Empty turns this service off.
 	 * @param url where questions are sent. Tests use a server on the same computer.
@@ -27,14 +28,24 @@ public record ChatProperties(List<String> providers, Duration timeout, Service o
 			key = key == null ? "" : key.strip();
 		}
 
-		public boolean enabled() {
-			return !key.isEmpty();
-		}
-
 		/** Without the key. */
 		@Override
 		public String toString() {
 			return "Service[" + model + "]";
+		}
+	}
+
+	/**
+	 * An AI model on our own computer.
+	 *
+	 * @param url where Ollama runs. Empty turns it off.
+	 * @param context how many tokens the model can read and write for one question
+	 * @param timeout the longest time for its answer
+	 */
+	public record Ollama(String url, String model, int context, Duration timeout) {
+
+		public Ollama {
+			url = url == null ? "" : url.strip();
 		}
 	}
 
@@ -43,17 +54,22 @@ public record ChatProperties(List<String> providers, Duration timeout, Service o
 		checkKey("ANTHROPIC_API_KEY", anthropic);
 		// A name that is there twice would be asked twice.
 		providers = providers == null ? List.of() : providers.stream().distinct().toList();
-		if (!List.of("openai", "anthropic").containsAll(providers)) {
-			throw new IllegalArgumentException("CHAT_PROVIDERS can contain only openai and anthropic");
+		if (!List.of("openai", "anthropic", "ollama").containsAll(providers)) {
+			throw new IllegalArgumentException("CHAT_PROVIDERS can contain only openai, anthropic and ollama");
 		}
 	}
 
 	public boolean enabled() {
-		return providers.stream().anyMatch(name -> service(name).enabled());
+		return !active().isEmpty();
 	}
 
-	public Service service(String name) {
-		return name.equals("openai") ? openai : anthropic;
+	/** The names of the services that can be asked, in this order. */
+	public List<String> active() {
+		return providers.stream().filter(name -> switch (name) {
+			case "openai" -> !openai.key().isEmpty();
+			case "anthropic" -> !anthropic.key().isEmpty();
+			default -> !ollama.url().isEmpty();
+		}).toList();
 	}
 
 	private static void checkKey(String setting, Service service) {

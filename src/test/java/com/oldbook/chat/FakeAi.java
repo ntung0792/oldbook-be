@@ -13,7 +13,7 @@ import com.sun.net.httpserver.HttpServer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** Answers on this computer in the form of OpenAI or Anthropic, and remembers what it was asked. */
+/** Answers on this computer in the form of OpenAI, Anthropic or Ollama, and remembers what it was asked. */
 final class FakeAi {
 
 	record Response(int status, String body) {
@@ -39,6 +39,7 @@ final class FakeAi {
 		server.setExecutor(Executors.newCachedThreadPool(Thread.ofPlatform().daemon().factory()));
 		server.createContext("/v1/responses", this::answer);
 		server.createContext("/v1/messages", this::answer);
+		server.createContext("/api/chat", this::answer);
 		server.start();
 	}
 
@@ -60,10 +61,11 @@ final class FakeAi {
 
 	/** The address as in the settings for OpenAI. */
 	String url() {
-		return anthropicUrl() + "/v1";
+		return rootUrl() + "/v1";
 	}
 
-	String anthropicUrl() {
+	/** The address as in the settings for Anthropic and Ollama. */
+	String rootUrl() {
 		return "http://localhost:" + server.getAddress().getPort();
 	}
 
@@ -123,6 +125,18 @@ final class FakeAi {
 	static Response anthropicError(int status, String type) {
 		return new Response(status, """
 				{"type":"error","error":{"type":"%s","message":"invalid bearer token: test-anthropic-key"}}""".formatted(type));
+	}
+
+	/** An answer of Ollama. "stop" is "length" when it had to stop early. */
+	static Response ollama(String stop, String text) {
+		return new Response(200, """
+				{"model":"qwen2.5:3b","created_at":"2026-12-30T00:00:00Z","message":{"role":"assistant","content":%s},
+				"done":true,"done_reason":"%s","prompt_eval_count":4300,"eval_count":60}"""
+				.formatted(JSON.writeValueAsString(text), stop));
+	}
+
+	static Response ollamaError(int status) {
+		return new Response(status, "{\"error\":\"about: Câu hỏi riêng\"}");
 	}
 
 	static Response error(int status, String code) {
