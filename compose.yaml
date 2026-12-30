@@ -1,7 +1,8 @@
 # The local development database. The password is for this machine only.
 services:
   db:
-    image: postgres:18
+    # PostgreSQL with pgvector, on the same Debian as postgres:18. Another Debian can sort texts differently.
+    image: pgvector/pgvector:1.0.0-pg18-trixie
     command: postgres -c log_error_verbosity=terse
     environment:
       POSTGRES_DB: oldbook

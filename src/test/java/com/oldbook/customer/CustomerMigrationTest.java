@@ -41,10 +41,13 @@ class CustomerMigrationTest {
 
 	@Test
 	void letsCustomersWithAPasswordAndGoogleSignInWithTheirAddress() {
-		var database = new DriverManagerDataSource(POSTGRES.getJdbcUrl() + "&currentSchema=names",
-				POSTGRES.getUsername(), POSTGRES.getPassword());
+		JdbcClient.create(new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(),
+				POSTGRES.getPassword())).sql("CREATE DATABASE names").update();
+		var database = new DriverManagerDataSource(
+				POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/names"), POSTGRES.getUsername(),
+				POSTGRES.getPassword());
 		JdbcClient jdbc = JdbcClient.create(database);
-		Flyway.configure().dataSource(database).schemas("names").target("20261228220000").load().migrate();
+		Flyway.configure().dataSource(database).target("20261228220000").load().migrate();
 		jdbc.sql("""
 				INSERT INTO customer (name, phone, password_hash)
 				VALUES ('both', '1', 'h'), ('same 1', '2', 'h'), ('same 2', '3', 'h'), ('odd', '4', 'h'),
@@ -57,7 +60,7 @@ class CustomerMigrationTest {
 				FROM customer WHERE name <> 'phone'
 				""").update();
 
-		Flyway.configure().dataSource(database).schemas("names").load().migrate();
+		Flyway.configure().dataSource(database).load().migrate();
 
 		assertThat(jdbc.sql("SELECT name || ' ' || account_email FROM customer WHERE account_email IS NOT NULL")
 				.query(String.class).list()).containsExactly("both both@example.com");
