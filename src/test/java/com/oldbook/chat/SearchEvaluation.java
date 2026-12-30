@@ -19,6 +19,7 @@ import java.util.stream.Stream;
 
 import com.oldbook.IntegrationTest;
 import com.oldbook.catalog.BookForSale;
+import com.oldbook.chat.ChatController.ChatInput;
 import com.oldbook.chat.EvaluatedSearch.Found;
 import com.oldbook.chat.EvaluationData.Kind;
 import com.oldbook.chat.EvaluationData.Mark;
@@ -26,6 +27,8 @@ import com.oldbook.chat.EvaluationData.Question;
 import com.oldbook.chat.EvaluationData.TestBook;
 import com.oldbook.knowledge.NewSearch;
 import com.oldbook.knowledge.NewSearch.Catalogue;
+import com.oldbook.knowledge.SearchResult;
+import com.oldbook.knowledge.SearchResult.Mode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -59,6 +62,9 @@ class SearchEvaluation {
 
 	@Autowired
 	NamedParameterJdbcTemplate batch;
+
+	@Autowired
+	ChatContext context;
 
 	private final Map<Long, TestBook> books = EvaluationData.BOOKS.stream()
 			.collect(Collectors.toMap(EvaluationData::id, book -> book));
@@ -118,7 +124,7 @@ class SearchEvaluation {
 				}
 				text.append(" ").append(percent(of(results, Kind.POLICY), SearchEvaluation::policyRecall)).append(" | ")
 						.append(precision(of(results, Kind.TOPIC), size)).append(" | ").append(names(results, size))
-						.append(" | ").append(notForSale(results)).append(" | ").append(context(results))
+						.append(" | ").append(notForSale(results)).append(" | ").append(context(results, size))
 						.append(" |\n");
 			}
 		}
@@ -134,16 +140,19 @@ class SearchEvaluation {
 	}
 
 	/** The AI also reads the books that the conversation mentioned, so they count as found. */
-	private Found complete(Found found, Question question, int size) {
-		if (found.context() != null) {
-			return found;
-		}
-		List<Long> all = Stream.concat(EvaluationData.BOOKS.stream().limit(size)
+	private static Found complete(Found found, Question question, int size) {
+		return new Found(Stream.concat(EvaluationData.BOOKS.stream().limit(size)
 				.filter(book -> question.shown().contains(book.title())).map(EvaluationData::id), found.books().stream())
-				.distinct().toList();
+				.distinct().toList(), found.policies());
+	}
+
+	/** Everything that the AI would read, without the conversation. */
+	private int contextSize(Result result, int size) {
 		List<BookForSale> forSale = EvaluationData.forSale(size);
-		return new Found(all, found.policies(), TodaysSearch.context(
-				forSale.stream().filter(book -> all.contains(book.id())).toList(), found.policies(), forSale.size()));
+		return context.build(EvaluationData.STORE, forSale.size(),
+				new SearchResult(Mode.HYBRID, null, result.found().books(), result.found().policies(), null),
+				forSale.stream().filter(book -> result.found().books().contains(book.id())).toList(),
+				new ChatInput(result.question().question(), List.of())).instructions().length();
 	}
 
 	private static List<Result> of(List<Result> results, Kind kind) {
@@ -204,8 +213,8 @@ class SearchEvaluation {
 				.filter(book -> !book.isForSale()).count();
 	}
 
-	private static String context(List<Result> results) {
-		List<Integer> sizes = results.stream().map(result -> result.found().context().length()).sorted().toList();
+	private String context(List<Result> results, int size) {
+		List<Integer> sizes = results.stream().map(result -> contextSize(result, size)).sorted().toList();
 		return String.format(Locale.ROOT, "%,d and %,d characters", sizes.get(sizes.size() / 2), sizes.getLast());
 	}
 

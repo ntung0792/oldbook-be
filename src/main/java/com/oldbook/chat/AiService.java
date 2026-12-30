@@ -10,7 +10,6 @@ import java.util.concurrent.TimeoutException;
 
 import com.oldbook.ai.AiErrors;
 import com.oldbook.chat.AiProviders.Provider;
-import com.oldbook.store.ChatProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -35,8 +34,12 @@ class AiService {
 	record Message(String role, String content) {
 	}
 
-	/** The form in which the AI must answer. */
-	record Reply(String answer, List<Long> bookIds) {
+	/**
+	 * The form in which the AI must answer.
+	 *
+	 * @param evidence the numbers of the books and policy parts that it used, such as "S3" and "C1"
+	 */
+	record Reply(String answer, List<Long> bookIds, List<String> evidence) {
 	}
 
 	/** There is no usable answer. The reason is only for the log. */
@@ -52,22 +55,23 @@ class AiService {
 
 	private static final Logger log = LoggerFactory.getLogger(AiService.class);
 
-	private final Duration timeout;
 	private final AiProviders providers;
 	private final JsonMapper json;
 
-	AiService(ChatProperties properties, AiProviders providers, JsonMapper json) {
-		this.timeout = properties.timeout();
+	AiService(AiProviders providers, JsonMapper json) {
 		this.providers = providers;
 		this.json = json;
 	}
 
-	/** Asks each service at most once. All together get as much time as a visitor waits. */
-	Reply ask(String instructions, List<Message> messages) throws UnavailableException {
+	/**
+	 * Asks each service at most once.
+	 *
+	 * @param end when the visitor stops waiting, as a value of System.nanoTime
+	 */
+	Reply ask(String instructions, List<Message> messages, long end) throws UnavailableException {
 		List<org.springframework.ai.chat.messages.Message> conversation = messages.stream().map(AiService::forSpring)
 				.toList();
 		int length = instructions.length() + messages.stream().mapToInt(message -> message.content().length()).sum();
-		long end = System.nanoTime() + timeout.toNanos();
 		for (Provider provider : providers.active()) {
 			Duration left = Duration.ofNanos(end - System.nanoTime());
 			if (!left.isPositive()) {
@@ -83,9 +87,9 @@ class AiService {
 						() -> provider.client().prompt().system(instructions).messages(conversation).call().chatResponse());
 				Reply reply = reply(response);
 				Usage usage = response.getMetadata().getUsage();
-				log.info("Chat: {} answered after {}ms, tokens in {} (cached {}), out {}", provider.name(),
+				log.info("Chat: {} answered after {}ms, tokens in {} (cached {}), out {}, estimated in {}", provider.name(),
 						milliseconds(start), usage.getPromptTokens(), usage.getCacheReadInputTokens(),
-						usage.getCompletionTokens());
+						usage.getCompletionTokens(), ChatContext.tokens(length));
 				return reply;
 			}
 			catch (UnavailableException e) {
@@ -142,7 +146,8 @@ class AiService {
 			throw new UnavailableException("unusable answer", true);
 		}
 		return new Reply(answer, reply.path("bookIds").valueStream().filter(JsonNode::canConvertToLong)
-				.map(JsonNode::asLong).toList());
+				.map(JsonNode::asLong).toList(),
+				reply.path("evidence").valueStream().filter(JsonNode::isString).map(JsonNode::asString).toList());
 	}
 
 	/** Gives an empty object when the text is not JSON. */

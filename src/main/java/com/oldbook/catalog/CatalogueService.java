@@ -1,5 +1,6 @@
 package com.oldbook.catalog;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -71,8 +72,12 @@ public class CatalogueService {
 	}
 
 	/** All books that can be bought now, newest first, for the AI assistant. */
-	public List<BookForSale> booksForSale() {
-		return books.findForSale();
+	public List<BookForSale> booksForSale(Collection<Long> ids) {
+		return books.findForSale(ids);
+	}
+
+	public int countForSale() {
+		return books.countForSale();
 	}
 
 	/** Cards of these books in this order. Books that can no longer be bought are left out. */

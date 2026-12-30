@@ -55,6 +55,7 @@ Docker must be running, because the tests use a real PostgreSQL.
 | `OLLAMA_MODEL`, `OLLAMA_CONTEXT` | Its model, and how many tokens that can read and write for one question. The defaults are `qwen2.5:3b`, whose licence does not cover commercial use, and `8192`. |
 | `CHAT_PROVIDERS` | The order in which the services are asked. The default is `openai,anthropic,ollama`. |
 | `OPENAI_TIMEOUT`, `ANTHROPIC_TIMEOUT`, `OLLAMA_TIMEOUT`, `CHAT_TIMEOUT` | The longest time for each service, and for all together. The defaults are `8s`, `8s`, `20s` and `25s`. |
+| `CHAT_CONTEXT_TOKENS` | The space for the question, the conversation, and the books and policies that the search found. The default is 6,000 estimated tokens, and the smallest value 5,900. |
 | `PHOTO_DIR` | The folder for uploaded photos. The web server shows it under `/photos`. Required. |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | The database connection. Required. |
 
@@ -112,10 +113,13 @@ and attempt limits. The rules for changing an order are in `order/Order.java`. D
 - `POST /api/chat` answers one question through [Spring AI](https://docs.spring.io/spring-ai/reference/). `AiService`
   asks OpenAI, Anthropic and Ollama one after the other until one answers, each at most once. Only `AiProviders` knows
   what is different between them.
-- The AI reads its rules (`src/main/resources/chat/instructions.txt`), the public details of the store, the policies and
-  the books for sale. With more than 100 books, `BookChooser` chooses the 100 that match the question best.
-- The AI returns a text and the numbers of the books it recommends. Unknown numbers are dropped, and the cards come from
-  the database.
+- The AI reads its rules (`src/main/resources/chat/instructions.txt`), the public details of the store, the
+  conversation, and what `KnowledgeSearch` found for the question: at most 12 books and the policies. It never reads the
+  whole catalogue. `ChatContext` fills a limited space, and what matters most comes first.
+- The AI returns a text, the ids of the books it recommends, and the numbers of the books (`S1`) and policy parts (`C1`)
+  that it used. Unknown ones are dropped, and the cards come from the database.
+- The log says for each question how the search worked, what it found, what the AI used, and how many tokens it took. It
+  never contains a question or an answer.
 - Nothing is saved. The website sends the last questions and answers with each new question.
 - The tests use a fake AI on the same computer (`FakeAi`), so they need no key and cost nothing.
 

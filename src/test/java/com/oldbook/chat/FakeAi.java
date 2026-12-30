@@ -85,7 +85,7 @@ final class FakeAi {
 	}
 
 	static Response reply(String answer, Long... bookIds) {
-		return text(JSON.writeValueAsString(new AiService.Reply(answer, List.of(bookIds))));
+		return text(JSON.writeValueAsString(new AiService.Reply(answer, List.of(bookIds), List.of())));
 	}
 
 	/** A complete answer with this text, which can be wrong. */

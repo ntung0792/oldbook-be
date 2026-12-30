@@ -75,7 +75,7 @@ class ChatOllamaTest {
 		assertThat(request.path("think").asBoolean(true)).isFalse();
 		assertThat(request.path("options").path("num_ctx").asInt()).isEqualTo(4000);
 		assertThat(request.path("options").path("num_predict").asInt()).isEqualTo(1000);
-		assertThat(request.path("format").path("required").size()).isEqualTo(2);
+		assertThat(request.path("format").path("required").size()).isEqualTo(3);
 		assertThat(request.path("messages").get(0).path("role").asString()).isEqualTo("system");
 		assertThat(request.path("messages").get(0).path("content").asString()).isEqualTo(OPENAI.instructions());
 		assertThat(request.path("messages").get(1).path("content").asString()).isEqualTo("Câu hỏi riêng");

@@ -1,31 +1,33 @@
 package com.oldbook.chat;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.Semaphore;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
-import com.oldbook.catalog.BookForSale;
 import com.oldbook.catalog.CatalogueService;
 import com.oldbook.chat.AiService.Message;
 import com.oldbook.chat.AiService.Reply;
 import com.oldbook.chat.AiService.UnavailableException;
 import com.oldbook.chat.ChatController.ChatAnswer;
 import com.oldbook.chat.ChatController.ChatInput;
-import com.oldbook.chat.ChatController.Turn;
+import com.oldbook.chat.ChatContext.Context;
 import com.oldbook.common.ApiException;
 import com.oldbook.common.AttemptLimiter;
 import com.oldbook.common.AttemptLimiter.Kind;
-import com.oldbook.common.PersonalData;
+import com.oldbook.common.Text;
+import com.oldbook.knowledge.KnowledgeSearch;
+import com.oldbook.knowledge.SearchResult;
+import com.oldbook.knowledge.SearchResult.Mode;
 import com.oldbook.store.ChatProperties;
 import com.oldbook.store.StoreService;
-import com.oldbook.store.StoreSettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import tools.jackson.databind.json.JsonMapper;
+import org.springframework.transaction.TransactionException;
 
 /**
  * Answers one question with one request to the AI service. Nothing is saved. Do not add a transaction here: it would
@@ -38,6 +40,10 @@ class ChatService {
 	private static final int MOST_BOOKS_IN_ANSWER = 5;
 	private static final String ALL_VISITORS = "all";
 
+	/** Numbers of evidence that the AI wrote into the answer, in brackets or after the last sentence. */
+	private static final Pattern NUMBERS =
+			Pattern.compile("\\s*\\[[SC]\\d{1,2}(?:,\\s*[SC]\\d{1,2})*]|(?<=[.!?])(?:[\\s,]*\\b[SC]\\d{1,2})+\\.?\\s*$");
+
 	private static final Logger log = LoggerFactory.getLogger(ChatService.class);
 
 	private final Semaphore places = new Semaphore(MOST_AT_ONCE);
@@ -45,19 +51,19 @@ class ChatService {
 	private final AttemptLimiter limiter;
 	private final StoreService store;
 	private final CatalogueService catalogue;
+	private final KnowledgeSearch knowledge;
 	private final ChatContext context;
 	private final AiService ai;
-	private final JsonMapper json;
 
 	ChatService(ChatProperties properties, AttemptLimiter limiter, StoreService store, CatalogueService catalogue,
-			ChatContext context, AiService ai, JsonMapper json) {
+			KnowledgeSearch knowledge, ChatContext context, AiService ai) {
 		this.properties = properties;
 		this.limiter = limiter;
 		this.store = store;
 		this.catalogue = catalogue;
+		this.knowledge = knowledge;
 		this.context = context;
 		this.ai = ai;
-		this.json = json;
 	}
 
 	ChatAnswer answer(ChatInput input, String visitorId) {
@@ -74,6 +80,11 @@ class ChatService {
 			return ask(input);
 		}
 		catch (UnavailableException e) {
+			throw unavailable();
+		}
+		catch (DataAccessException | TransactionException e) {
+			// Its text could contain a part of the question.
+			log.error("Chat: the database failed: {}", e.getClass().getSimpleName());
 			throw unavailable();
 		}
 		finally {
@@ -93,45 +104,39 @@ class ChatService {
 	}
 
 	private ChatAnswer ask(ChatInput input) throws UnavailableException {
-		StoreSettings settings = store.settings();
-		List<BookForSale> available = catalogue.booksForSale();
-		Set<Long> shown = shownIn(input.history());
-		List<BookForSale> books = BookChooser.choose(available, shown, latestQuestions(input));
-
-		Reply reply = ai.ask(context.build(settings, books, available.size(), shown), messages(input));
-
-		Set<Long> known = books.stream().map(BookForSale::id).collect(Collectors.toSet());
-		List<Long> recommended = reply.bookIds().stream().filter(known::contains).distinct()
-				.limit(MOST_BOOKS_IN_ANSWER).toList();
-		// Read again, so price and condition are current. A book that was sold in the meantime has no card.
-		return new ChatAnswer(shorten(reply.answer()), catalogue.cardsForSale(recommended));
-	}
-
-	private static Set<Long> shownIn(List<Turn> history) {
-		return history.stream().flatMap(turn -> turn.bookIds().stream()).collect(Collectors.toSet());
-	}
-
-	private static List<String> latestQuestions(ChatInput input) {
-		return input.history().isEmpty() ? List.of(input.question())
-				: List.of(input.question(), input.history().getLast().question());
-	}
-
-	private List<Message> messages(ChatInput input) {
-		List<Message> messages = new ArrayList<>();
-		for (Turn turn : input.history()) {
-			messages.add(new Message("user", PersonalData.hide(turn.question())));
-			// In the form of its own answers, so the AI knows which books "cuốn đó" can mean.
-			messages.add(new Message("assistant",
-					json.writeValueAsString(new Reply(PersonalData.hide(turn.answer()), turn.bookIds()))));
+		long end = System.nanoTime() + properties.timeout().toNanos();
+		SearchResult found = knowledge.find(input.question(),
+				input.history().isEmpty() ? null : input.history().getLast().question());
+		List<Long> ids = Stream.concat(found.books().stream(), ChatContext.mentionedIn(input.history()).stream())
+				.distinct().toList();
+		Context read = context.build(store.settings(), catalogue.countForSale(), found, catalogue.booksForSale(ids),
+				input);
+		String used = "no answer";
+		try {
+			Reply reply = ai.ask(read.instructions(), read.messages(), end);
+			List<String> evidence = reply.evidence().stream()
+					.filter(number -> read.books().containsKey(number) || read.policies().contains(number)).distinct().toList();
+			String known = read.instructions() + "\n"
+					+ read.messages().stream().map(Message::content).collect(Collectors.joining("\n"));
+			used = evidence.isEmpty() ? "0" : String.join(",", evidence);
+			String answer = NUMBERS.matcher(reply.answer()).replaceAll("");
+			int amounts = Amounts.unknown(answer, known).size();
+			if (amounts > 0) {
+				log.warn("Chat: the answer has {} amounts that the AI was not told", amounts);
+			}
+			List<Long> recommended = reply.bookIds().stream().filter(read.books()::containsValue).distinct()
+					.limit(MOST_BOOKS_IN_ANSWER).toList();
+			// Read again, so price and condition are current. A book that was sold in the meantime has no card.
+			// The website sends the answer back with the next question, where a longer one would be refused.
+			return new ChatAnswer(Text.shorten(answer, ChatController.MAX_ANSWER),
+					catalogue.cardsForSale(recommended));
 		}
-		messages.add(new Message("user", PersonalData.hide(input.question())));
-		return messages;
-	}
-
-	/** The website sends the answer back with the next question, where a longer one would be refused. */
-	private static String shorten(String answer) {
-		return answer.length() <= ChatController.MAX_ANSWER ? answer
-				: answer.substring(0, ChatController.MAX_ANSWER - 1) + "…";
+		finally {
+			// The place of a book is its number: the first is S1.
+			log.info("Chat: search={}, books {}, policy parts {}, left out {}, used={}",
+					found.how() == Mode.HYBRID ? "hybrid" : "words reason=" + found.reason(), found.books(),
+					found.policies().size(), read.leftOut(), used);
+		}
 	}
 
 	private static ApiException unavailable() {

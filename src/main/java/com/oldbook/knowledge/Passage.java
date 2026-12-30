@@ -36,6 +36,6 @@ record Passage(String content, String mainText, String otherText) {
 	 * everything between words becomes a space.
 	 */
 	static String words(String text) {
-		return Text.forSearch(text).replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
+		return Text.words(text);
 	}
 }

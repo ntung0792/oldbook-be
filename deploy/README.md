@@ -251,7 +251,8 @@ website shows no chat.
 4. Run `docker compose up -d --wait` and ask a question on the website.
 
 The server answers at most 200 questions in 24 hours, and 20 an hour from one visitor. It sends the service the question, the
-last four questions and answers, the books for sale and the public details of the store. Phone numbers and email addresses
+last four questions and answers, at most 12 books that the search found and those mentioned before, the policies and the
+public details of the store. Phone numbers and email addresses
 in questions are hidden first. Orders, accounts and bank details are never sent, and the server saves no conversations.
 
 A service gets 8 seconds for its answer, Ollama 20, and all together 25. Each is asked only once for a question. A question that
@@ -326,9 +327,11 @@ and `ResourceAccessException` or `ConnectException` that it does not run. With `
 
 ### Search by meaning
 
-This is optional and prepares the next step of the assistant: finding "Vũ trụ" for a question about astronomy. The server
+The assistant reads only the books that its search finds for a question. With this setting it also searches by meaning and
+finds "Vũ trụ" for a question about astronomy. Without it, only words are compared, and vague questions such as "Sách hay"
+find nothing. So switch it on when you use the assistant. The server
 turns the text of each book and each topic of the policies into a vector, a list of numbers that stands for its meaning.
-The assistant does not use the vectors yet. Prices, stock and data of customers are never in these texts.
+Prices, stock and data of customers are never in these texts.
 
 **Switch on:** set one of these in `.env` and run `docker compose up -d --wait`.
 

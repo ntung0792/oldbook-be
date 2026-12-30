@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
 import com.oldbook.common.Text;
+import com.oldbook.knowledge.SearchResult.Extreme;
 
 /**
  * What fixed rules read from a question: price limits, "rẻ nhất" or "đắt nhất", and the words to search.
@@ -26,10 +27,6 @@ import com.oldbook.common.Text;
 record QuestionText(List<String> words, List<Pair> pairs, int minPrice, int maxPrice, Extreme extreme) {
 
 	record Pair(String first, String second) {
-	}
-
-	enum Extreme {
-		CHEAPEST, MOST_EXPENSIVE
 	}
 
 	/** Words that nearly every question contains. They say nothing about a book. */
@@ -139,6 +136,10 @@ record QuestionText(List<String> words, List<Pair> pairs, int minPrice, int maxP
 			}
 		}
 		return new QuestionText(words.stream().distinct().toList(), pairs.stream().distinct().toList(), min, max, order);
+	}
+
+	boolean hasPriceLimit() {
+		return minPrice > 0 || maxPrice < Integer.MAX_VALUE;
 	}
 
 	private static String range(MatchResult range) {

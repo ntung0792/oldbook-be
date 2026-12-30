@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit;
 
 import com.oldbook.IntegrationTest;
 import com.oldbook.common.Text;
+import com.oldbook.knowledge.SearchResult.Extreme;
 import com.oldbook.knowledge.SearchResult.Mode;
 import com.oldbook.knowledge.SearchResult.Reason;
 import com.oldbook.store.ChatProperties;
@@ -148,6 +149,12 @@ class KnowledgeSearchTest {
 		assertThat(find("cuon nao dat nhat")).startsWith(dearScience, cheapScience, added.get(29));
 		assertThat(find("Sách khoa học nào rẻ nhất?")).startsWith(cheapScience, dearScience);
 		assertThat(find("Cuốn đắt nhất dưới 20k")).startsWith(added.get(18), added.get(17));
+		// Only these answers are true for the whole store.
+		assertThat(search.find("Cuốn nào rẻ nhất?", null).first()).isEqualTo(Extreme.CHEAPEST);
+		assertThat(search.find("cuon nao dat nhat", null).first()).isEqualTo(Extreme.MOST_EXPENSIVE);
+		for (String question : List.of("Sách khoa học nào rẻ nhất?", "Cuốn đắt nhất dưới 20k", "Vũ trụ rẻ nhất", "Truyện hay")) {
+			assertThat(search.find(question, null).first()).as(question).isNull();
+		}
 	}
 
 	@Test
@@ -246,7 +253,7 @@ class KnowledgeSearchTest {
 		}
 		giveVectors();
 		SearchResult result = search.find("Sách lỗi có đổi trả được không?", null);
-		assertThat(result.policies()).hasSize(3).first().asString().contains("Sách lỗi được đổi");
+		assertThat(result.policies()).hasSize(4).first().asString().contains("Sách lỗi được đổi");
 		assertThat(result.books()).hasSize(12);
 	}
 
@@ -316,7 +323,7 @@ class KnowledgeSearchTest {
 		long id = add("Vũ trụ", "Carl Sagan", science, 60_000, null);
 		ChatProperties.Service none = new ChatProperties.Service("", "m", "http://none", Duration.ofSeconds(1));
 		Embeddings off = new Embeddings(new EmbeddingProperties("", "", null, null), new ChatProperties(List.of(),
-				Duration.ofSeconds(1), none, none, new ChatProperties.Ollama("", "m", 8_192, Duration.ofSeconds(1))));
+				Duration.ofSeconds(1), 6_000, none, none, new ChatProperties.Ollama("", "m", 8_192, Duration.ofSeconds(1))));
 		SearchResult result = new KnowledgeSearch(queries, off, limits, new SimpleMeterRegistry()).find("Vũ trụ", null);
 		assertWordsOnly(result, Reason.OFF, id);
 		assertThat(output).doesNotContain("Search by words only");

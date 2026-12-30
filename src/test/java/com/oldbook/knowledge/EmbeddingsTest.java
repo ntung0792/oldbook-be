@@ -115,7 +115,7 @@ class EmbeddingsTest {
 		ChatProperties.Service service = new ChatProperties.Service(key, "m", SERVICE.url() + "/v1",
 				Duration.ofSeconds(2));
 		return new Embeddings(new EmbeddingProperties(provider, model, Duration.ofMillis(500), Duration.ofSeconds(2)),
-				new ChatProperties(List.of(), Duration.ofSeconds(2), service, service,
+				new ChatProperties(List.of(), Duration.ofSeconds(2), 6_000, service, service,
 						new ChatProperties.Ollama(ollama, "m", 8_192, Duration.ofSeconds(2))));
 	}
 }

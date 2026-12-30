@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-import com.oldbook.knowledge.QuestionText.Extreme;
 import com.oldbook.knowledge.QuestionText.Pair;
+import com.oldbook.knowledge.SearchResult.Extreme;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec;
 import org.springframework.stereotype.Repository;
@@ -145,6 +145,11 @@ class SearchQueries {
 				GROUP BY d.id ORDER BY min(d.embedding <=> asked.vector), d.id DESC LIMIT :limit
 				""".formatted(rows(vectors))), vectors)
 				.param("model", model).param("limit", CANDIDATES).query(Long.class).list();
+	}
+
+	/** All parts, in the order of the text. */
+	List<Long> policies() {
+		return jdbc.sql("SELECT id FROM knowledge_document WHERE kind = 'POLICY' ORDER BY part").query(Long.class).list();
 	}
 
 	/** In the order of the ids. */
