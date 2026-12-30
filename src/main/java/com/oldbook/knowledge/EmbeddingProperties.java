@@ -11,10 +11,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * @param provider "openai", "ollama", or empty to search by words only
  * @param model empty for the usual model of the provider
+ * @param timeout the longest time for the vectors of one question, because a visitor waits for them
  * @param batchTimeout the longest time for the vectors of one group of texts
  */
 @ConfigurationProperties("embedding")
-record EmbeddingProperties(String provider, String model, Duration batchTimeout) {
+record EmbeddingProperties(String provider, String model, Duration timeout, Duration batchTimeout) {
 
 	/** What the database can store. */
 	static final int LENGTH = 1_024;

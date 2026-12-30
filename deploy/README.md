@@ -337,6 +337,9 @@ The assistant does not use the vectors yet. Prices, stock and data of customers 
 | `openai` | `text-embedding-3-large` | `OPENAI_API_KEY`. Costs a little money for each new or changed text |
 | `ollama` | `bge-m3` | `OLLAMA_URL`, about 1.3 GB of memory, and once `ollama pull bge-m3` |
 
+With `ollama`, the model stays in memory all the time, because a question waits at most 2 seconds for its vector
+(`EMBEDDING_TIMEOUT`) and loading the model takes longer. Without the vector in time, only the words are searched.
+
 The vectors are made in the background. New and changed books follow within seconds. With another provider or model, all
 vectors are made again. **Switch off:** empty `EMBEDDING_PROVIDER`.
 

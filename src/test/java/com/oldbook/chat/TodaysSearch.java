@@ -26,6 +26,13 @@ final class TodaysSearch implements EvaluatedSearch {
 			.mapToObj(i -> new BookForSale(-i, "", "", "", BookCondition.GOOD, null, 0, 1, null, null, null)).toList();
 
 	private final ChatContext context = new ChatContext();
+	/** What the AI would read with these results, in the form of today. */
+	static String context(List<BookForSale> books, List<String> policies, int available) {
+		return new ChatContext().build(new StoreSettings(STORE.name(), STORE.address(), STORE.phone(), STORE.email(),
+				STORE.deliveryFee(), STORE.freeDeliveryFrom(), STORE.bank(), String.join("\n\n", policies)), books,
+				available, Set.of());
+	}
+
 	private final int limit;
 	private List<BookForSale> books;
 	private Map<String, Long> ids;

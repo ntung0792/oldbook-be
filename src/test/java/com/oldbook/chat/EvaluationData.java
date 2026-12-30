@@ -14,17 +14,17 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /** The books, questions and right results of the search evaluation. See src/test/resources/evaluation/README.md. */
-final class EvaluationData {
+public final class EvaluationData {
 
 	/** The first is the evaluation of quality, the others show how the search behaves with more books. */
-	static final List<Integer> SIZES = List.of(34, 500, 2_000, 5_000);
+	public static final List<Integer> SIZES = List.of(34, 500, 2_000, 5_000);
 	static final int SMALL = SIZES.getFirst();
 
-	enum Kind {
+	public enum Kind {
 		EXACT, NO_ACCENTS, MEANING, PRICE, EXTREME, POLICY, FOLLOW_UP, NOTHING, TOPIC
 	}
 
-	record TestBook(String title, String author, String category, BookCondition condition, String conditionNotes,
+	public record TestBook(String title, String author, String category, BookCondition condition, String conditionNotes,
 			int price, int quantity, boolean visible, String publisher, Integer publishedYear, String description) {
 
 		String name() {
@@ -45,10 +45,10 @@ final class EvaluationData {
 	 * @param earlier the question before this one
 	 * @param shown titles of the books in the answer to the earlier question
 	 */
-	record Question(int id, Kind kind, String question, List<String> right, List<String> rightInLarger,
+	public record Question(int id, Kind kind, String question, List<String> right, List<String> rightInLarger,
 			boolean onlySmall, boolean onlyLarger, String policy, String earlier, List<String> shown) {
 
-		Question {
+		public Question {
 			right = right == null ? List.of() : right;
 			rightInLarger = rightInLarger == null ? List.of() : rightInLarger;
 			shown = shown == null ? List.of() : shown;
@@ -66,16 +66,16 @@ final class EvaluationData {
 	private static final JsonMapper JSON =
 			JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
 
-	static final List<TestBook> BOOKS = books();
-	static final List<Question> QUESTIONS = List.of(read("evaluation/questions.json", Question[].class));
+	public static final List<TestBook> BOOKS = books();
+	public static final List<Question> QUESTIONS = List.of(read("evaluation/questions.json", Question[].class));
 	static final List<Mark> MARKS = List.of(read("evaluation/marks.json", Mark[].class));
-	static final String POLICIES = text("evaluation/policies.txt");
+	public static final String POLICIES = text("evaluation/policies.txt");
 
 	private EvaluationData() {
 	}
 
 	/** The same in each catalogue. Like in the store, the first sample book is the newest of the 34. */
-	static long id(TestBook book) {
+	public static long id(TestBook book) {
 		int line = BOOKS.indexOf(book) + 1;
 		return line <= SMALL ? SMALL + 1 - line : line;
 	}

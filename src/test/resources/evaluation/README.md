@@ -6,7 +6,16 @@ Measures how good the search of the chatbot is. The design is in the documentati
 ./mvnw test -Dtest=SearchEvaluation
 ```
 
-It needs no paid service, no Docker and no running store. It never runs with the other tests. The tables are printed and saved in `target/search-evaluation.md`. The same version gives the same result again.
+It needs Docker, and Ollama on this computer with `bge-m3` (`ollama pull bge-m3`). It uses its own database and never the store's. It never runs with the other tests. The tables are printed and saved in `target/search-evaluation.md`. The same version gives the same places again, only the times differ. Nothing else should run meanwhile, otherwise the times are wrong.
+
+It compares the search before Sprint 11 (limited to 12 books), words only, meaning only, and both together (hybrid).
+
+The first run makes about 5,000 vectors and takes some minutes. They are kept in the folder `.cache/oldbook-evaluation` of the user, so later runs take about a minute. The folder can be deleted at any time.
+
+| Environment variable | Meaning |
+|---|---|
+| `OLLAMA_URL` | Another address of Ollama. Normally `http://localhost:11434` |
+| `EVALUATION_PROVIDER=openai` with `OPENAI_API_KEY` | Measures `text-embedding-3-large`. **Costs a few cents** the first time |
 
 | File | Contents |
 |---|---|

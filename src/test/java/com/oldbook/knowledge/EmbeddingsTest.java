@@ -25,7 +25,7 @@ class EmbeddingsTest {
 	@Test
 	void isOffWithoutAProvider() {
 		assertThat(embeddings("", "", "key", "http://ollama").enabled()).isFalse();
-		assertThat(new EmbeddingProperties(null, null, null).provider()).isEmpty();
+		assertThat(new EmbeddingProperties(null, null, null, null).provider()).isEmpty();
 	}
 
 	/** The store must start, because the owner can remove the key to switch the assistant off. */
@@ -65,6 +65,39 @@ class EmbeddingsTest {
 		assertThat(SERVICE.requests).hasSize(1);
 	}
 
+	/** Ollama stops loading a model when the question that needs it does not wait any longer. */
+	@Test
+	void loadsAnOllamaModelInTheBackground() {
+		Embeddings ollama = embeddings("ollama", "", "", SERVICE.url());
+		ollama.loadIfNeeded();
+		ollama.loadIfNeeded();
+		assertThat(SERVICE.requests).hasSize(1);
+		assertThat(SERVICE.bodies.getFirst().path("keep_alive").asString()).isEqualTo("-1m");
+
+		SERVICE.behavior = texts -> {
+			try {
+				Thread.sleep(1_000);
+			}
+			catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+			return 200;
+		};
+		assertThatThrownBy(() -> ollama.ofQuestion(List.of("Số đỏ"))).satisfies(error ->
+				assertThat(AiErrors.isTooSlow(error)).isTrue());
+		SERVICE.reset();
+		ollama.loadIfNeeded();
+		assertThat(SERVICE.requests).hasSize(1);
+		assertThat(ollama.ofQuestion(List.of("Số đỏ"))).hasSize(1);
+	}
+
+	@Test
+	void loadsNothingForOpenAi() {
+		embeddings("openai", "", "key", "").loadIfNeeded();
+		embeddings("", "", "", "").loadIfNeeded();
+		assertThat(SERVICE.requests).isEmpty();
+	}
+
 	@Test
 	void doesNotCallAStoppedOllamaTooSlow() throws Exception {
 		int port;
@@ -81,7 +114,7 @@ class EmbeddingsTest {
 	private static Embeddings embeddings(String provider, String model, String key, String ollama) {
 		ChatProperties.Service service = new ChatProperties.Service(key, "m", SERVICE.url() + "/v1",
 				Duration.ofSeconds(2));
-		return new Embeddings(new EmbeddingProperties(provider, model, Duration.ofSeconds(2)),
+		return new Embeddings(new EmbeddingProperties(provider, model, Duration.ofMillis(500), Duration.ofSeconds(2)),
 				new ChatProperties(List.of(), Duration.ofSeconds(2), service, service,
 						new ChatProperties.Ollama(ollama, "m", 8_192, Duration.ofSeconds(2))));
 	}

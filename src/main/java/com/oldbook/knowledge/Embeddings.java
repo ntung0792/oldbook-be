@@ -1,8 +1,10 @@
 package com.oldbook.knowledge;
 
+import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 
+import com.oldbook.ai.AiErrors;
 import com.oldbook.ai.OllamaConnection;
 import com.oldbook.store.ChatProperties;
 import org.slf4j.Logger;
@@ -31,18 +33,32 @@ class Embeddings {
 	private static final Logger log = LoggerFactory.getLogger(Embeddings.class);
 
 	private final String modelId;
-	/** Null when the search by meaning is off. */
+	/** Both are null when the search by meaning is off. */
 	private final EmbeddingModel model;
+	private final EmbeddingModel modelForQuestions;
+	private final boolean mustBeLoaded;
+	private volatile boolean loaded;
 
 	Embeddings(EmbeddingProperties properties, ChatProperties services) {
 		modelId = properties.id();
-		model = switch (properties.provider()) {
-			case "openai" -> services.openai().key().isEmpty() ? off("OPENAI_API_KEY")
-					: openAi(properties, services.openai());
-			case "ollama" -> services.ollama().url().isEmpty() ? off("OLLAMA_URL")
-					: ollama(properties, services.ollama());
-			default -> null;
+		String missing = switch (properties.provider()) {
+			case "openai" -> services.openai().key().isEmpty() ? "OPENAI_API_KEY" : null;
+			case "ollama" -> services.ollama().url().isEmpty() ? "OLLAMA_URL" : null;
+			default -> "";
 		};
+		boolean on = missing == null;
+		if (!on && !missing.isEmpty()) {
+			// Not an error, because the owner can remove a key to switch the assistant off.
+			log.warn("The search by meaning is off, because EMBEDDING_PROVIDER is set but {} is empty.", missing);
+		}
+		model = on ? model(properties, services, properties.batchTimeout()) : null;
+		modelForQuestions = on ? model(properties, services, properties.timeout()) : null;
+		mustBeLoaded = on && properties.provider().equals("ollama");
+	}
+
+	private static EmbeddingModel model(EmbeddingProperties properties, ChatProperties services, Duration timeout) {
+		return properties.provider().equals("openai") ? openAi(properties, services.openai(), timeout)
+				: ollama(properties, services.ollama(), timeout);
 	}
 
 	boolean enabled() {
@@ -55,6 +71,39 @@ class Embeddings {
 
 	/** One vector for each text, in the same order. Asks once. */
 	List<float[]> of(List<String> texts) {
+		return ask(model, texts);
+	}
+
+	/** The same with a short time limit, because a visitor waits. */
+	List<float[]> ofQuestion(List<String> texts) {
+		try {
+			return ask(modelForQuestions, texts);
+		}
+		catch (RuntimeException e) {
+			if (AiErrors.isTooSlow(e)) {
+				loaded = false;
+			}
+			throw e;
+		}
+	}
+
+	/**
+	 * Ollama loads a model with the first request, and stops loading when nobody waits any longer. That takes longer than
+	 * a question may wait, so without this no question would ever get a vector.
+	 */
+	void loadIfNeeded() {
+		if (mustBeLoaded && !loaded) {
+			ask(model, List.of("sách"));
+			loaded = true;
+		}
+	}
+
+	/** Never a part of the text or key. */
+	static String reason(RuntimeException error) {
+		return error instanceof UnusableVectorException ? error.getMessage() : AiErrors.reason(error);
+	}
+
+	private static List<float[]> ask(EmbeddingModel model, List<String> texts) {
 		List<float[]> vectors = model.call(new EmbeddingRequest(texts, null)).getResults().stream()
 				.sorted(Comparator.comparing(Embedding::getIndex)).map(Embedding::getOutput).toList();
 		if (vectors.size() != texts.size()) {
@@ -78,28 +127,25 @@ class Embeddings {
 		}
 	}
 
-	/** Not an error, because the owner can remove a key to switch the assistant off. */
-	private static EmbeddingModel off(String missing) {
-		log.warn("The search by meaning is off, because EMBEDDING_PROVIDER is set but {} is empty.", missing);
-		return null;
-	}
-
-	private static EmbeddingModel openAi(EmbeddingProperties properties, ChatProperties.Service service) {
+	private static EmbeddingModel openAi(EmbeddingProperties properties, ChatProperties.Service service,
+			Duration timeout) {
 		return OpenAiEmbeddingModel.builder().options(OpenAiEmbeddingOptions.builder()
 				.baseUrl(service.url())
 				.apiKey(service.key())
 				.model(properties.model())
-				.timeout(properties.batchTimeout())
-				// The next attempt is planned in the database.
+				.timeout(timeout)
+				// The next attempt for a book is planned in the database. A question goes on without a vector.
 				.maxRetries(0)
 				.dimensions(EmbeddingProperties.LENGTH)
 				.build()).build();
 	}
 
-	private static EmbeddingModel ollama(EmbeddingProperties properties, ChatProperties.Ollama service) {
+	private static EmbeddingModel ollama(EmbeddingProperties properties, ChatProperties.Ollama service,
+			Duration timeout) {
 		return OllamaEmbeddingModel.builder()
-				.ollamaApi(OllamaConnection.to(service.url(), properties.batchTimeout()))
-				.options(OllamaEmbeddingOptions.builder().model(properties.model()).build())
+				.ollamaApi(OllamaConnection.to(service.url(), timeout))
+				// Stays loaded. A question cannot wait until it is loaded again.
+				.options(OllamaEmbeddingOptions.builder().model(properties.model()).keepAlive("-1m").build())
 				.build();
 	}
 }
