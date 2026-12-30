@@ -49,8 +49,10 @@ Docker must be running, because the tests use a real PostgreSQL.
 | `VISITOR_KEY` | A random secret of at least 32 characters. It keeps visitors' network addresses anonymous. Required. |
 | `TOKEN_KEY` | Another random secret of at least 32 characters. It signs the access tokens, so whoever knows it can sign in as anybody. Changing it signs nobody out, because browsers then ask for a new token. Required. |
 | `GOOGLE_CLIENT_ID` | Lets customers sign in with Google. It is not a secret. Without it, Google sign-in is off. See the [deploy guide](deploy/README.md#sign-in-with-google). |
-| `OPENAI_API_KEY` | Lets an AI assistant answer visitors' questions. It is a secret. Without it, the assistant is off. See the [deploy guide](deploy/README.md#ai-assistant). |
-| `OPENAI_MODEL` | The AI model. The default is `gpt-6-luna`. |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Let an AI assistant answer visitors' questions. They are secrets. A service without a key is skipped. Without any key, the assistant is off. See the [deploy guide](deploy/README.md#ai-assistant). |
+| `OPENAI_MODEL`, `ANTHROPIC_MODEL` | The AI models. The defaults are `gpt-6-luna` and `claude-haiku-5-5`. |
+| `CHAT_PROVIDERS` | The order in which the services are asked. The default is `openai,anthropic`. |
+| `OPENAI_TIMEOUT`, `ANTHROPIC_TIMEOUT`, `CHAT_TIMEOUT` | The longest time for each service, and for all together. The defaults are `8s`, `8s` and `25s`. |
 | `PHOTO_DIR` | The folder for uploaded photos. The web server shows it under `/photos`. Required. |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | The database connection. Required. |
 
