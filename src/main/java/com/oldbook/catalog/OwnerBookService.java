@@ -9,6 +9,7 @@ import com.oldbook.common.ApiException;
 import com.oldbook.common.Text;
 import com.oldbook.photo.Photo;
 import com.oldbook.photo.PhotoService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -28,11 +29,14 @@ class OwnerBookService {
 	private final BookRepository books;
 	private final CategoryRepository categories;
 	private final PhotoService photos;
+	private final ApplicationEventPublisher events;
 
-	OwnerBookService(BookRepository books, CategoryRepository categories, PhotoService photos) {
+	OwnerBookService(BookRepository books, CategoryRepository categories, PhotoService photos,
+			ApplicationEventPublisher events) {
 		this.books = books;
 		this.categories = categories;
 		this.photos = photos;
+		this.events = events;
 	}
 
 	/** All books, newest first, including hidden and sold-out ones. */
@@ -100,6 +104,7 @@ class OwnerBookService {
 		book.update(input, category);
 		long id = books.saveAndFlush(book).getId();
 		photos.attach(id, input.photoIds());
+		events.publishEvent(new BookSaved(id));
 		return id;
 	}
 }
