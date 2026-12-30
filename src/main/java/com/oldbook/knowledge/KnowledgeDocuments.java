@@ -146,7 +146,7 @@ class KnowledgeDocuments {
 				    || setweight(to_tsvector('simple', :other), 'D'), :hash)
 				ON CONFLICT (book_id, kind, part) DO UPDATE SET content = excluded.content, words = excluded.words,
 				    content_hash = excluded.content_hash, status = 'WAITING', attempts = 0, next_attempt_at = now(),
-				    embedding = NULL, embedding_model = NULL
+				    waiting_since = now(), embedding = NULL, embedding_model = NULL
 				""", changed);
 		jdbc.sql("""
 				DELETE FROM knowledge_document

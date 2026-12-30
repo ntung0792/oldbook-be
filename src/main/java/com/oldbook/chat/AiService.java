@@ -8,6 +8,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import com.oldbook.ai.AiErrors;
 import com.oldbook.chat.AiProviders.Provider;
 import com.oldbook.store.ChatProperties;
 import org.slf4j.Logger;
@@ -108,7 +109,7 @@ class AiService {
 			throw new UnavailableException("too slow", true);
 		}
 		catch (ExecutionException e) {
-			throw new UnavailableException(AiProviders.reason(e.getCause()), !AiProviders.isRefusal(e.getCause()));
+			throw new UnavailableException(AiErrors.reason(e.getCause()), !AiProviders.isRefusal(e.getCause()));
 		}
 		catch (InterruptedException e) {
 			Thread.currentThread().interrupt();

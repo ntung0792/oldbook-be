@@ -159,6 +159,9 @@ Copy the new `compose.yaml` into the folder: the database now comes from another
 data. For a rollback, put only the old `SERVER_VERSION` back and **keep the new `compose.yaml`**. With the old database image,
 the store would open, but `backup.sh` would fail.
 
+**The update with the search by meaning** changes no data of the shop. Copy the new `compose.yaml` into the folder. Without
+`EMBEDDING_PROVIDER`, no text is sent anywhere. See [Search by meaning](#search-by-meaning).
+
 **The update that lets the owner delete books** changes no data. After a rollback, the older server cannot cancel an order
 that contains a deleted book. Everything else about such an order works.
 
@@ -320,6 +323,35 @@ apply to it: set them in its system service, with `CPUQuota=300%` and `MemoryMax
 The log says why Ollama gave no answer: `status 404` means that the model is not downloaded, `status 503` that it is busy,
 and `ResourceAccessException` or `ConnectException` that it does not run. With `not asked`, the text was too long for
 `OLLAMA_CONTEXT`. A higher value needs more memory.
+
+### Search by meaning
+
+This is optional and prepares the next step of the assistant: finding "Vũ trụ" for a question about astronomy. The server
+turns the text of each book and each topic of the policies into a vector, a list of numbers that stands for its meaning.
+The assistant does not use the vectors yet. Prices, stock and data of customers are never in these texts.
+
+**Switch on:** set one of these in `.env` and run `docker compose up -d --wait`.
+
+| `EMBEDDING_PROVIDER` | Model | Needs |
+|---|---|---|
+| `openai` | `text-embedding-3-large` | `OPENAI_API_KEY`. Costs a little money for each new or changed text |
+| `ollama` | `bge-m3` | `OLLAMA_URL`, about 1.3 GB of memory, and once `ollama pull bge-m3` |
+
+The vectors are made in the background. New and changed books follow within seconds. With another provider or model, all
+vectors are made again. **Switch off:** empty `EMBEDDING_PROVIDER`.
+
+When the service fails, the server tries again by itself, first after a minute, then less and less often, and at least once a
+day. The reason is in the log:
+
+```sh
+docker compose logs api | grep -i vector
+```
+
+This shows how many texts are ready:
+
+```sh
+docker compose exec -T db psql -U oldbook -c "SELECT status, count(*) FROM knowledge_document GROUP BY status"
+```
 
 ## Reset the owner password
 
