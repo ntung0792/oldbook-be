@@ -83,8 +83,15 @@ chat:
 embedding:
   provider: ${EMBEDDING_PROVIDER:}
   model: ${EMBEDDING_MODEL:}
+  # A visitor waits for the vector of a question. After this time, the words are searched alone.
+  timeout: ${EMBEDDING_TIMEOUT:2s}
   batch-timeout: ${EMBEDDING_BATCH_TIMEOUT:60s}
   check-every: 5s
+
+# The most that the search finds for one question. It never depends on the number of books.
+search:
+  books: 12
+  policy-parts: 3
 
 photos:
   directory: ${PHOTO_DIR:}

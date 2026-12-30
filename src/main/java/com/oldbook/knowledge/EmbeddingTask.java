@@ -71,6 +71,14 @@ class EmbeddingTask {
 		if (!embeddings.enabled() || Instant.now().isBefore(pausedUntil)) {
 			return;
 		}
+		try {
+			embeddings.loadIfNeeded();
+		}
+		catch (RuntimeException e) {
+			log.warn("The model for the search by meaning cannot be loaded: {}", Embeddings.reason(e));
+			pausedUntil = Instant.now().plus(PAUSE);
+			return;
+		}
 		List<Waiting> group = queue.take(GROUP);
 		while (!group.isEmpty()) {
 			if (!embed(group)) {
@@ -92,7 +100,7 @@ class EmbeddingTask {
 			if (group.size() > 1 && canBeOneText(e)) {
 				return embedOneByOne(group);
 			}
-			log.warn("No vectors for {} texts: {}", group.size(), reason(e));
+			log.warn("No vectors for {} texts: {}", group.size(), Embeddings.reason(e));
 			fail(group, e);
 			return canBeOneText(e);
 		}
@@ -110,11 +118,11 @@ class EmbeddingTask {
 			catch (RuntimeException e) {
 				refused++;
 				if (!canBeOneText(e) || !saved && refused == REFUSED_IN_A_ROW) {
-					log.warn("No vectors for {} texts: {}", group.size() - i, reason(e));
+					log.warn("No vectors for {} texts: {}", group.size() - i, Embeddings.reason(e));
 					fail(group.subList(i, group.size()), e);
 					return false;
 				}
-				log.warn("No vector for text {}: {}", group.get(i).id(), reason(e));
+				log.warn("No vector for text {}: {}", group.get(i).id(), Embeddings.reason(e));
 				fail(group.subList(i, i + 1), e);
 			}
 		}
@@ -132,7 +140,7 @@ class EmbeddingTask {
 		for (Waiting document : group) {
 			if (queue.fail(document)) {
 				log.warn("Text {} has no vector after {} attempts: {}. The store tries again within a day.",
-						document.id(), document.attempts(), reason(error));
+						document.id(), document.attempts(), Embeddings.reason(error));
 			}
 		}
 	}
@@ -142,11 +150,6 @@ class EmbeddingTask {
 		OptionalInt status = AiErrors.status(error);
 		return error instanceof UnusableVectorException || AiErrors.isTooSlow(error)
 				|| status.isPresent() && !SERVICE_PROBLEMS.contains(status.getAsInt());
-	}
-
-	/** Never a part of the text or key. */
-	private static String reason(RuntimeException error) {
-		return error instanceof UnusableVectorException ? error.getMessage() : AiErrors.reason(error);
 	}
 
 	/** Makes it visible when texts wait for a long time. */

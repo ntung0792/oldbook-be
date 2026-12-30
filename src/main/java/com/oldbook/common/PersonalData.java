@@ -1,9 +1,9 @@
-package com.oldbook.chat;
+package com.oldbook.common;
 
 import java.util.regex.Pattern;
 
 /** Hides phone numbers and email addresses before a text leaves the store. Names cannot be recognized reliably. */
-final class PersonalData {
+public final class PersonalData {
 
 	private static final String HIDDEN = "[đã ẩn]";
 	/** Vietnamese numbers, also with spaces, dots or dashes. Prices do not start with 0. */
@@ -13,7 +13,7 @@ final class PersonalData {
 	private PersonalData() {
 	}
 
-	static String hide(String text) {
+	public static String hide(String text) {
 		return PHONE.matcher(EMAIL.matcher(text).replaceAll(HIDDEN)).replaceAll(HIDDEN);
 	}
 }
