@@ -63,13 +63,33 @@ class EmbeddingQueue {
 		return last && changed > 0;
 	}
 
-	/** Vectors of different models cannot be compared. Returns the number of removed vectors. */
+	/**
+	 * Gives texts whose vector could not be made another round of attempts. Returns their number. Does not wait for
+	 * locked texts, because the owner could be deleting their books, and then each could wait for the other.
+	 */
+	int retryFailed() {
+		return jdbc.sql("""
+				UPDATE knowledge_document SET status = 'WAITING', attempts = 0, next_attempt_at = now()
+				WHERE id IN (SELECT id FROM knowledge_document WHERE status = 'FAILED' FOR UPDATE SKIP LOCKED)
+				""").update();
+	}
+
+	/**
+	 * Vectors of different models cannot be compared. Returns the number of removed vectors. Like above, it does not
+	 * wait for locked texts, so some can be left.
+	 */
 	int removeOtherModels(String model) {
 		return jdbc.sql("""
 				UPDATE knowledge_document SET status = 'WAITING', attempts = 0, next_attempt_at = now(),
 				    waiting_since = now(), embedding = NULL, embedding_model = NULL
-				WHERE embedding_model <> :model
+				WHERE id IN (
+				    SELECT id FROM knowledge_document WHERE embedding_model <> :model FOR UPDATE SKIP LOCKED)
 				""").param("model", model).update();
+	}
+
+	boolean hasOtherModels(String model) {
+		return jdbc.sql("SELECT EXISTS (SELECT 1 FROM knowledge_document WHERE embedding_model <> :model)")
+				.param("model", model).query(Boolean.class).single();
 	}
 
 	State state() {

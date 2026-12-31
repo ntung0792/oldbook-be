@@ -3,6 +3,7 @@ package com.oldbook.knowledge;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -25,6 +26,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /** The task is started by hand here, so nothing happens between two steps of a test. */
 @IntegrationTest
@@ -283,6 +285,23 @@ class EmbeddingTaskTest {
 				.single()).isZero();
 		task.work();
 		assertAllReady(2);
+	}
+
+	/** The quick recovery is only for Ollama. */
+	@Test
+	void leavesFailedTextsOfOpenAiToTheComparison() {
+		addBooks(1);
+		SERVICE.behavior = texts -> 404;
+		task.work();
+		jdbc.sql("UPDATE knowledge_document SET status = 'FAILED', attempts = 8").update();
+		SERVICE.reset();
+		ReflectionTestUtils.setField(task, "pausedUntil", Instant.MIN);
+		task.measure();
+		task.work();
+		assertThat(SERVICE.requests).isEmpty();
+		updates.compare();
+		task.work();
+		assertAllReady(1);
 	}
 
 	// Measurements

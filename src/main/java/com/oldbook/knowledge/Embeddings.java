@@ -69,6 +69,10 @@ class Embeddings {
 		return modelId;
 	}
 
+	boolean isOllama() {
+		return mustBeLoaded;
+	}
+
 	/** One vector for each text, in the same order. Asks once. */
 	List<float[]> of(List<String> texts) {
 		return ask(model, texts);
@@ -93,9 +97,14 @@ class Embeddings {
 	 */
 	void loadIfNeeded() {
 		if (mustBeLoaded && !loaded) {
-			ask(model, List.of("sách"));
-			loaded = true;
+			tryModel();
 		}
+	}
+
+	/** Fails when the model cannot make a vector now. */
+	void tryModel() {
+		ask(model, List.of("sách"));
+		loaded = true;
 	}
 
 	/** Never a part of the text or key. */

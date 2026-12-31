@@ -31,6 +31,7 @@ class EmbeddingTask {
 	private static final int GROUP = 32;
 	private static final Duration PAUSE = Duration.ofMinutes(1);
 	private static final Duration LONG_TIME = Duration.ofHours(1);
+	private static final Duration BETWEEN_CHECKS = Duration.ofMinutes(10);
 
 	/** After so many refused texts and no accepted one, the texts are probably not the reason. */
 	private static final int REFUSED_IN_A_ROW = 3;
@@ -43,6 +44,11 @@ class EmbeddingTask {
 	private volatile Instant pausedUntil = Instant.MIN;
 	private volatile State state = new State(0, 0, Duration.ZERO);
 	private Instant nextWarning = Instant.MIN;
+	/** Some vectors of another model could not be removed yet. */
+	private volatile boolean otherModelsLeft;
+	/** Ollama had a problem, and the texts that failed because of it were not tried again yet. */
+	private boolean outage;
+	private Instant nextCheck = Instant.MIN;
 
 	EmbeddingTask(EmbeddingQueue queue, Embeddings embeddings, MeterRegistry measurements) {
 		this.queue = queue;
@@ -63,11 +69,15 @@ class EmbeddingTask {
 				log.info("The model for the search by meaning is now {}. {} texts get a new vector.",
 						embeddings.modelId(), removed);
 			}
+			otherModelsLeft = queue.hasOtherModels(embeddings.modelId());
 		}
 	}
 
 	@Scheduled(initialDelayString = "${embedding.check-every}", fixedDelayString = "${embedding.check-every}")
 	void work() {
+		if (otherModelsLeft) {
+			removeOtherModels();
+		}
 		if (!embeddings.enabled() || Instant.now().isBefore(pausedUntil)) {
 			return;
 		}
@@ -76,9 +86,11 @@ class EmbeddingTask {
 		}
 		catch (RuntimeException e) {
 			log.warn("The model for the search by meaning cannot be loaded: {}", Embeddings.reason(e));
+			outage = true;
 			pausedUntil = Instant.now().plus(PAUSE);
 			return;
 		}
+		retryAfterOutage();
 		List<Waiting> group = queue.take(GROUP);
 		while (!group.isEmpty()) {
 			if (!embed(group)) {
@@ -87,6 +99,30 @@ class EmbeddingTask {
 				return;
 			}
 			group = queue.take(GROUP);
+		}
+	}
+
+	/**
+	 * After a long failure of Ollama, the texts do not have to wait for the comparison of the next day. Without a
+	 * failure, they were refused themselves, and trying them again and again would never end.
+	 */
+	private void retryAfterOutage() {
+		if (!embeddings.isOllama() || state.failed() == 0 || Instant.now().isBefore(nextCheck)) {
+			return;
+		}
+		nextCheck = Instant.now().plus(BETWEEN_CHECKS);
+		try {
+			embeddings.tryModel();
+		}
+		catch (RuntimeException e) {
+			log.warn("The model for the search by meaning still has a problem: {}", Embeddings.reason(e));
+			outage = true;
+			return;
+		}
+		if (outage) {
+			log.info("The model for the search by meaning works again. {} failed texts are tried again.",
+					queue.retryFailed());
+			outage = false;
 		}
 	}
 
@@ -134,9 +170,16 @@ class EmbeddingTask {
 		for (int i = 0; i < group.size(); i++) {
 			queue.save(group.get(i), vectors.get(i), embeddings.modelId());
 		}
+		if (outage && queue.state().failed() == 0) {
+			// It was short. A text that is refused later has nothing to do with it.
+			outage = false;
+		}
 	}
 
 	private void fail(List<Waiting> group, RuntimeException error) {
+		if (!canBeOneText(error)) {
+			outage = true;
+		}
 		for (Waiting document : group) {
 			if (queue.fail(document)) {
 				log.warn("Text {} has no vector after {} attempts: {}. The store tries again within a day.",
