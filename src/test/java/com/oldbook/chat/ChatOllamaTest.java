@@ -84,6 +84,14 @@ class ChatOllamaTest {
 		assertThat(output).contains("ollama answered after", "tokens in 4300", "out 60");
 	}
 
+	/** An amount that the AI was not told is probably invented. */
+	@Test
+	void answersWhenOpenAiInventsAnAmount(CapturedOutput output) throws Exception {
+		OPENAI.answers("Giá 45.000 ₫ nhé");
+		ask("Câu hỏi riêng").andExpect(status().isOk()).andExpect(jsonPath("$.answer").value("Từ Ollama"));
+		assertThat(output).contains("no answer from openai", "1 amounts that the AI was not told").doesNotContain("45.000");
+	}
+
 	static Stream<Response> failures() {
 		return Stream.of(FakeAi.ollamaError(503), FakeAi.ollamaError(404), FakeAi.ollamaError(500),
 				FakeAi.ollama("length", "{\"answer\":\"a\",\"bookIds\":[]}"), FakeAi.ollama("stop", "Không phải JSON"));

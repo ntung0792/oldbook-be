@@ -236,13 +236,13 @@ class ChatTest {
 	}
 
 	@Test
-	void countsAmountsThatTheAiInvented(CapturedOutput output) throws Exception {
+	void doesNotShowAnAmountThatTheAiInvented(CapturedOutput output) throws Exception {
 		book("Mắt biếc", 50000, 1, true);
 		AI.answers("Giá 50.000 ₫ nhé");
 		ask("Mắt biếc giá bao nhiêu?");
 		assertThat(output).doesNotContain("was not told");
 		AI.answers("Giá 45.000 ₫ nhé");
-		ask("Mắt biếc giá bao nhiêu?").andExpect(status().isOk());
+		unavailable(ask("Mắt biếc giá bao nhiêu?"));
 		assertThat(output).contains("1 amounts that the AI was not told").doesNotContain("45.000");
 	}
 
