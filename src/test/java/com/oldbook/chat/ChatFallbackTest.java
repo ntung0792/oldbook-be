@@ -107,7 +107,7 @@ class ChatFallbackTest {
 				.containsExactly("user", "assistant", "user");
 		assertThat(request.path("messages").get(2).path("content").asString()).isEqualTo("Còn cuốn nào khác?");
 		assertThat(request.path("output_config").path("effort").asString()).isEqualTo("low");
-		assertThat(request.path("output_config").path("format").path("schema").path("required").size()).isEqualTo(2);
+		assertThat(request.path("output_config").path("format").path("schema").path("required").size()).isEqualTo(3);
 	}
 
 	static Stream<Response> refusals() {

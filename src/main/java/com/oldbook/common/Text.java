@@ -48,6 +48,21 @@ public final class Text {
 				.strip();
 	}
 
+	/** At most this many characters, with "…" where something is missing. */
+	public static String shorten(String text, int longest) {
+		if (text.length() <= longest) {
+			return text;
+		}
+		// An emoji consists of two characters that must stay together.
+		int end = longest > 1 && Character.isHighSurrogate(text.charAt(longest - 2)) ? longest - 2 : longest - 1;
+		return text.substring(0, end) + "…";
+	}
+
+	/** Only words without accents and capitals, with one space between them. */
+	public static String words(String text) {
+		return forSearch(text).replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
+	}
+
 	/** For "like ... escape '!'": finds the text anywhere. Its own %, _ and ! have no special meaning. */
 	public static String searchPattern(String text) {
 		return "%" + forSearch(text).replaceAll("([!%_])", "!$1") + "%";

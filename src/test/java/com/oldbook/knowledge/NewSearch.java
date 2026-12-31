@@ -43,7 +43,6 @@ public final class NewSearch implements EvaluatedSearch {
 	}
 
 	private static final int BOOKS = 12;
-	private static final int POLICY_PARTS = 3;
 
 	/** The catalogue in the database and the model. The searches share it. */
 	public static final class Catalogue {
@@ -142,7 +141,7 @@ public final class NewSearch implements EvaluatedSearch {
 		this.kind = kind;
 		Embeddings off = new Embeddings(new EmbeddingProperties("", "", null, null), services("", ""));
 		search = new KnowledgeSearch(catalogue.queries, kind == Kind.WORDS ? off : catalogue.embeddings,
-				new SearchProperties(BOOKS, POLICY_PARTS), new SimpleMeterRegistry());
+				new SearchProperties(BOOKS), new SimpleMeterRegistry());
 	}
 
 	@Override
@@ -163,10 +162,10 @@ public final class NewSearch implements EvaluatedSearch {
 					: List.of(question.question(), question.earlier() + "\n" + question.question()));
 			return new Found(catalogue.queries.booksByMeaning(vectors, catalogue.model(), wish).stream().limit(BOOKS).toList(),
 					catalogue.queries.contents(catalogue.queries.policiesByMeaning(vectors, catalogue.model()).stream()
-							.limit(POLICY_PARTS).toList()), null);
+							.toList()));
 		}
 		SearchResult result = search(question);
-		return new Found(result.books(), result.policies(), null);
+		return new Found(result.books(), result.policies());
 	}
 
 	private SearchResult search(Question question) {
@@ -180,7 +179,7 @@ public final class NewSearch implements EvaluatedSearch {
 	private static ChatProperties services(String key, String ollama) {
 		ChatProperties.Service service = new ChatProperties.Service(key, "m", "https://api.openai.com/v1",
 				Duration.ofSeconds(1));
-		return new ChatProperties(List.of(), Duration.ofSeconds(1), service, service,
+		return new ChatProperties(List.of(), Duration.ofSeconds(1), 6_000, service, service,
 				new ChatProperties.Ollama(ollama, "m", 8_192, Duration.ofSeconds(1)));
 	}
 

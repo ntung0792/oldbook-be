@@ -47,13 +47,19 @@ class ChatPropertiesTest {
 				.hasMessageNotContaining("secr");
 	}
 
+	@Test
+	void refusesASpaceThatIsTooSmallForTheMostImportantParts() {
+		assertThatThrownBy(() -> new ChatProperties(List.of(), Duration.ofSeconds(1), 5_899, null, null, null))
+				.hasMessageContaining("CHAT_CONTEXT_TOKENS must be at least 5900");
+	}
+
 	private static ChatProperties chat(List<String> providers, String openAiKey, String anthropicKey) {
 		return chat(providers, openAiKey, anthropicKey, "");
 	}
 
 	private static ChatProperties chat(List<String> providers, String openAiKey, String anthropicKey, String ollamaUrl) {
 		Duration second = Duration.ofSeconds(1);
-		return new ChatProperties(providers, second, new Service(openAiKey, "model", "url", second),
+		return new ChatProperties(providers, second, 6_000, new Service(openAiKey, "model", "url", second),
 				new Service(anthropicKey, "model", "url", second), new Ollama(ollamaUrl, "model", 8192, second));
 	}
 }

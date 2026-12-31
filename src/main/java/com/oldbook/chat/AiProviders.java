@@ -45,8 +45,9 @@ class AiProviders {
 	/** The form in which the AI must answer, see {@link AiService.Reply}. */
 	private static final String REPLY_SCHEMA = """
 			{"type":"object",
-			"properties":{"answer":{"type":"string"},"bookIds":{"type":"array","items":{"type":"integer"}}},
-			"required":["answer","bookIds"],"additionalProperties":false}""";
+			"properties":{"answer":{"type":"string"},"bookIds":{"type":"array","items":{"type":"integer"}},
+			"evidence":{"type":"array","items":{"type":"string"}}},
+			"required":["answer","bookIds","evidence"],"additionalProperties":false}""";
 
 	/** With these codes, OpenAI refuses a question before its model has read it. */
 	private static final Set<String> REFUSALS = Set.of("invalid_prompt", "content_policy_violation");

@@ -10,9 +10,8 @@ public interface EvaluatedSearch {
 	/**
 	 * @param books ids of the found books, the best first
 	 * @param policies the found parts of the policies, the best first
-	 * @param context everything that the AI would read, without the conversation. Null when it is made of the results.
 	 */
-	record Found(List<Long> books, List<String> policies, String context) {
+	record Found(List<Long> books, List<String> policies) {
 	}
 
 	String name();

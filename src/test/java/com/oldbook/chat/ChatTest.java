@@ -19,7 +19,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import com.oldbook.IntegrationTest;
+import com.oldbook.catalog.BookSaved;
 import com.oldbook.chat.FakeAi.Response;
+import com.oldbook.store.SettingsSaved;
 import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +33,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -62,6 +65,9 @@ class ChatTest {
 	@Autowired
 	HikariDataSource connections;
 
+	@Autowired
+	ApplicationEventPublisher events;
+
 	@BeforeEach
 	void prepare() {
 		clear();
@@ -80,6 +86,7 @@ class ChatTest {
 				    bank_name = NULL, bank_account_number = NULL, bank_account_holder = NULL, bank_qr_code = NULL,
 				    policies = NULL
 				""").update();
+		events.publishEvent(new SettingsSaved());
 	}
 
 	@Test
@@ -87,7 +94,7 @@ class ChatTest {
 		long first = book("Mắt biếc", 50000, 1, true);
 		long second = book("Số đỏ", 30000, 2, true);
 		AI.answers(" Tiệm có hai cuốn này. ", second, first);
-		ask("Có sách gì hay?").andExpect(status().isOk())
+		ask("Có sách của Tác giả không?").andExpect(status().isOk())
 				.andExpect(jsonPath("$.answer").value("Tiệm có hai cuốn này."))
 				.andExpect(jsonPath("$.books[*].title").value(contains("Số đỏ", "Mắt biếc")))
 				.andExpect(jsonPath("$.books[0].price").value(30000))
@@ -100,8 +107,8 @@ class ChatTest {
 		assertThat(request.path("reasoning").path("effort").asString()).isEqualTo("low");
 		assertThat(request.path("store").asBoolean(true)).isFalse();
 		assertThat(request.path("text").path("format").path("strict").asBoolean()).isTrue();
-		assertThat(AI.instructions()).contains("| Mắt biếc | tác giả: Tác giả | danh mục: Văn học | giá: 50.000 ₫"
-				+ " | còn 1 cuốn | tình trạng: Tốt", "Đây là toàn bộ sách đang bán.");
+		assertThat(AI.instructions()).contains("id " + first + " | Mắt biếc | tác giả: Tác giả | danh mục: Văn học | giá: 50.000 ₫"
+				+ " | còn 1 cuốn | tình trạng: Tốt", "Tiệm đang bán 2 cuốn khác nhau", "không phải tất cả");
 	}
 
 	@Test
@@ -109,7 +116,7 @@ class ChatTest {
 		long real = book("Có thật", 50000, 1, true);
 		long hidden = book("Đang ẩn", 50000, 1, false);
 		AI.answers("Đây nhé", 999_999L, hidden, real, real, -1L);
-		ask("Có sách gì?").andExpect(jsonPath("$.books[*].id").value(contains((int) real)));
+		ask("Có sách của Tác giả không?").andExpect(jsonPath("$.books[*].id").value(contains((int) real)));
 	}
 
 	@Test
@@ -119,7 +126,7 @@ class ChatTest {
 			jdbc.sql("UPDATE book SET quantity = 0").update();
 			return FakeAi.reply("Còn một cuốn", id);
 		});
-		ask("Còn không?").andExpect(status().isOk()).andExpect(jsonPath("$.books").isEmpty());
+		ask("Bán mất rồi còn không?").andExpect(status().isOk()).andExpect(jsonPath("$.books").isEmpty());
 	}
 
 	@Test
@@ -132,7 +139,7 @@ class ChatTest {
 				    delivery_fee = 30000, free_delivery_from = 500000,
 				    bank_name = 'Ngân hàng Bí Mật', bank_account_number = '777888999', bank_account_holder = 'CHU TIEM MAU'
 				""").update();
-		ask("Trả tiền thế nào?").andExpect(status().isOk());
+		ask("Mua sách của Tác giả thì trả tiền thế nào?").andExpect(status().isOk());
 		assertThat(AI.instructions()).contains("Đang bán", "Tiệm A", "12 Đường Mẫu", "0900000000",
 				"30.000 ₫, miễn phí cho đơn có tiền sách từ 500.000 ₫",
 				"hoặc chuyển khoản", "48 giờ");
@@ -147,8 +154,9 @@ class ChatTest {
 				"- Thời gian và khu vực giao hàng: chưa công bố", "- Sách giao sai hoặc bị hỏng: chưa công bố");
 
 		jdbc.sql("UPDATE store_setting SET policies = E'ĐỔI TRẢ:\\ntrong 3 ngày.'").update();
+		events.publishEvent(new SettingsSaved());
 		ask("Có được đổi trả không?");
-		assertThat(AI.instructions()).contains("ĐỔI TRẢ:\ntrong 3 ngày.",
+		assertThat(AI.instructions()).contains("[C1] ĐỔI TRẢ:\ntrong 3 ngày.",
 				"- Thời gian và khu vực giao hàng: chưa công bố").doesNotContain("- Đổi trả: chưa công bố");
 	}
 
@@ -174,7 +182,7 @@ class ChatTest {
 	}
 
 	@Test
-	void sortsTheBooksByPriceAndRepeatsTheOnesFromTheConversation() throws Exception {
+	void sortsTheBooksByPriceAndComparesTheOnesFromTheConversation() throws Exception {
 		long expensive = book("Cuốn đắt", 90000, 1, true);
 		book("Cuốn vừa", 50000, 1, true);
 		long cheap = book("Cuốn rẻ", 30000, 1, true);
@@ -185,11 +193,70 @@ class ChatTest {
 				.andExpect(status().isOk());
 		assertThat(AI.instructions()).containsSubsequence("| Cuốn rẻ |", "| Cuốn vừa |", "| Cuốn đắt |")
 				.endsWith("""
-						# Những cuốn đã nhắc trong cuộc trò chuyện, từ rẻ nhất đến đắt nhất
-						- id %d | Cuốn rẻ | 30.000 ₫
-						- id %d | Cuốn đắt | 90.000 ₫
+						# Những cuốn đã nhắc trong cuộc trò chuyện
 						- Rẻ nhất trong những cuốn đã nhắc: Cuốn rẻ, 30.000 ₫
-						- Đắt nhất trong những cuốn đã nhắc: Cuốn đắt, 90.000 ₫""".formatted(cheap, expensive));
+						- Đắt nhất trong những cuốn đã nhắc: Cuốn đắt, 90.000 ₫""")
+				.doesNotContain("Đã bán hết").containsOnlyOnce("id " + cheap + " |")
+				.containsPattern("\\| Cuốn rẻ \\|.*\\| đã nhắc").containsPattern("\\| Cuốn đắt \\|.*\\| đã nhắc")
+				.doesNotContainPattern("\\| Cuốn vừa \\|.*\\| đã nhắc");
+	}
+
+	@Test
+	void logsWhatWasFoundAndWhichOfItTheAiUsed(CapturedOutput output) throws Exception {
+		long id = book("Mắt biếc", 50000, 1, true);
+		jdbc.sql("UPDATE store_setting SET policies = E'ĐỔI TRẢ:\\ntrong 3 ngày.'").update();
+		events.publishEvent(new SettingsSaved());
+		AI.does(() -> FakeAi.text("{\"answer\":\"Còn nhé\",\"bookIds\":[],\"evidence\":[\"S1\",\"C1\",\"S9\",\"x\",\"S1\"]}"));
+		ask("Mắt biếc còn không?").andExpect(status().isOk());
+		assertThat(output).contains("search=words reason=OFF, books [" + id + "], policy parts 1, left out 0, used=S1,C1");
+		AI.answers("Chào bạn");
+		ask("Mắt biếc còn không?").andExpect(status().isOk());
+		assertThat(output).contains("used=0");
+		AI.does(() -> FakeAi.error(500, "server_error"));
+		unavailable(ask("Mắt biếc còn không?"));
+		assertThat(output).contains("used=no answer").doesNotContain("còn không");
+	}
+
+	@Test
+	void saysThatTheSearchWasLimitedWhenWordsAloneFoundNothing() throws Exception {
+		book("Mắt biếc", 50000, 1, true);
+		ask("Tiểu thuyết trinh thám").andExpect(status().isOk());
+		assertThat(AI.instructions()).contains("Đừng kết luận là không có cuốn phù hợp", "Tiệm đang bán 1 cuốn")
+				.doesNotContain("| Mắt biếc |");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "Giao trong 3 ngày. C1", "Giao trong 3 ngày [C1].", "Giao trong 3 ngày [S1, C12].",
+			"Giao trong 3 ngày. S1, C1." })
+	void removesTheNumbersOfEvidenceFromTheAnswer(String answer) throws Exception {
+		AI.answers(answer);
+		ask("Bao lâu thì nhận được sách?").andExpect(jsonPath("$.answer").value("Giao trong 3 ngày."));
+		AI.answers("Có sách luyện thi C1");
+		ask("Có sách tiếng Anh không?").andExpect(jsonPath("$.answer").value("Có sách luyện thi C1"));
+	}
+
+	@Test
+	void countsAmountsThatTheAiInvented(CapturedOutput output) throws Exception {
+		book("Mắt biếc", 50000, 1, true);
+		AI.answers("Giá 50.000 ₫ nhé");
+		ask("Mắt biếc giá bao nhiêu?");
+		assertThat(output).doesNotContain("was not told");
+		AI.answers("Giá 45.000 ₫ nhé");
+		ask("Mắt biếc giá bao nhiêu?").andExpect(status().isOk());
+		assertThat(output).contains("1 amounts that the AI was not told").doesNotContain("45.000");
+	}
+
+	/** The rest of the website may still work, for example while the table of the search is locked. */
+	@Test
+	void isUnavailableWhenTheSearchFails() throws Exception {
+		jdbc.sql("ALTER TABLE knowledge_document RENAME TO knowledge_document_away").update();
+		try {
+			unavailable(ask("Mắt biếc"));
+		}
+		finally {
+			jdbc.sql("ALTER TABLE knowledge_document_away RENAME TO knowledge_document").update();
+		}
+		assertThat(AI.requests).isEmpty();
 	}
 
 	@Test
@@ -350,6 +417,7 @@ class ChatTest {
 				SELECT :title, 'Tác giả', id, 'GOOD', :price, :quantity, :visible, '' FROM category RETURNING id
 				""").param("title", title).param("price", price).param("quantity", quantity).param("visible", visible)
 				.query(Long.class).single();
+		events.publishEvent(new BookSaved(id));
 		jdbc.sql("INSERT INTO book_photo (id, book_id, position) VALUES (:photo, :book, 0)")
 				.param("photo", UUID.randomUUID()).param("book", id).update();
 		return id;

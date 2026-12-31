@@ -10,10 +10,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * @param providers the names of the services in the order in which they are asked, set with CHAT_PROVIDERS
  * @param timeout the longest time that a visitor waits for an answer, however many services are asked
+ * @param contextTokens the space for everything that depends on the question, in estimated tokens
  */
 @ConfigurationProperties("chat")
-public record ChatProperties(List<String> providers, Duration timeout, Service openai, Service anthropic,
-		Ollama ollama) {
+public record ChatProperties(List<String> providers, Duration timeout, int contextTokens, Service openai,
+		Service anthropic, Ollama ollama) {
 
 	/**
 	 * An AI service that needs a key.
@@ -49,7 +50,13 @@ public record ChatProperties(List<String> providers, Duration timeout, Service o
 		}
 	}
 
+	/** The question, the last answer, all mentioned books and the best results always need this much. */
+	private static final int SMALLEST_CONTEXT = 5_900;
+
 	public ChatProperties {
+		if (contextTokens < SMALLEST_CONTEXT) {
+			throw new IllegalArgumentException("CHAT_CONTEXT_TOKENS must be at least " + SMALLEST_CONTEXT);
+		}
 		checkKey("OPENAI_API_KEY", openai);
 		checkKey("ANTHROPIC_API_KEY", anthropic);
 		// A name that is there twice would be asked twice.

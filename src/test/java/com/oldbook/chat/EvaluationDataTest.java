@@ -16,6 +16,7 @@ import com.oldbook.chat.EvaluationData.Kind;
 import com.oldbook.chat.EvaluationData.Mark;
 import com.oldbook.chat.EvaluationData.Question;
 import com.oldbook.chat.EvaluationData.TestBook;
+import com.oldbook.common.Text;
 import org.junit.jupiter.api.Test;
 
 /** Mistakes in the test data would make every measurement wrong. */
@@ -24,7 +25,7 @@ class EvaluationDataTest {
 	@Test
 	void hasEachWorkOnlyOnce() {
 		assertThat(BOOKS).hasSize(EvaluationData.SIZES.getLast());
-		assertThat(BOOKS.stream().map(book -> BookChooser.words(book.name()))).doesNotHaveDuplicates();
+		assertThat(BOOKS.stream().map(book -> Text.words(book.name()))).doesNotHaveDuplicates();
 		assertThat(BOOKS.stream().map(EvaluationData::id)).doesNotHaveDuplicates();
 	}
 

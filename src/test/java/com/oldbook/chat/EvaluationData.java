@@ -9,6 +9,8 @@ import java.util.List;
 
 import com.oldbook.catalog.BookCondition;
 import com.oldbook.catalog.BookForSale;
+import com.oldbook.store.BankDetails;
+import com.oldbook.store.StoreSettings;
 import org.springframework.core.io.ClassPathResource;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
@@ -70,6 +72,9 @@ public final class EvaluationData {
 	public static final List<Question> QUESTIONS = List.of(read("evaluation/questions.json", Question[].class));
 	static final List<Mark> MARKS = List.of(read("evaluation/marks.json", Mark[].class));
 	public static final String POLICIES = text("evaluation/policies.txt");
+
+	static final StoreSettings STORE = new StoreSettings("Tiệm", "12 Đường Mẫu, Hà Nội", "0900 000 000",
+			"lienhe@example.com", 30_000, 500_000, new BankDetails(null, null, null, null), POLICIES);
 
 	private EvaluationData() {
 	}
