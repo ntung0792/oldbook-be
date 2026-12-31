@@ -7,6 +7,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Collectors;
 
 import com.oldbook.ai.AiErrors;
 import com.oldbook.chat.AiProviders.Provider;
@@ -71,6 +72,7 @@ class AiService {
 	Reply ask(String instructions, List<Message> messages, long end) throws UnavailableException {
 		List<org.springframework.ai.chat.messages.Message> conversation = messages.stream().map(AiService::forSpring)
 				.toList();
+		String known = instructions + "\n" + messages.stream().map(Message::content).collect(Collectors.joining("\n"));
 		int length = instructions.length() + messages.stream().mapToInt(message -> message.content().length()).sum();
 		for (Provider provider : providers.active()) {
 			Duration left = Duration.ofNanos(end - System.nanoTime());
@@ -85,7 +87,7 @@ class AiService {
 			try {
 				ChatResponse response = within(left.compareTo(provider.timeout()) < 0 ? left : provider.timeout(),
 						() -> provider.client().prompt().system(instructions).messages(conversation).call().chatResponse());
-				Reply reply = reply(response);
+				Reply reply = reply(response, known);
 				Usage usage = response.getMetadata().getUsage();
 				log.info("Chat: {} answered after {}ms, tokens in {} (cached {}), out {}, estimated in {}", provider.name(),
 						milliseconds(start), usage.getPromptTokens(), usage.getCacheReadInputTokens(),
@@ -130,7 +132,8 @@ class AiService {
 				: new AssistantMessage(message.content());
 	}
 
-	private Reply reply(ChatResponse response) throws UnavailableException {
+	/** @param known everything that the AI has read */
+	private Reply reply(ChatResponse response, String known) throws UnavailableException {
 		Generation result = response == null ? null : response.getResult();
 		// Spring AI gives no result at all when Anthropic refuses.
 		if (result == null || result.getMetadata().getFinishReasonCategory() == FinishReasonCategory.FILTERED) {
@@ -144,6 +147,11 @@ class AiService {
 		String answer = reply.path("answer").asString("").strip();
 		if (answer.isEmpty()) {
 			throw new UnavailableException("unusable answer", true);
+		}
+		int amounts = Amounts.unknown(answer, known).size();
+		if (amounts > 0) {
+			// An invented price would mislead the visitor.
+			throw new UnavailableException("unusable answer, " + amounts + " amounts that the AI was not told", true);
 		}
 		return new Reply(answer, reply.path("bookIds").valueStream().filter(JsonNode::canConvertToLong)
 				.map(JsonNode::asLong).toList(),

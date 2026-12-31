@@ -3,11 +3,9 @@ package com.oldbook.chat;
 import java.util.List;
 import java.util.concurrent.Semaphore;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.oldbook.catalog.CatalogueService;
-import com.oldbook.chat.AiService.Message;
 import com.oldbook.chat.AiService.Reply;
 import com.oldbook.chat.AiService.UnavailableException;
 import com.oldbook.chat.ChatController.ChatAnswer;
@@ -116,14 +114,8 @@ class ChatService {
 			Reply reply = ai.ask(read.instructions(), read.messages(), end);
 			List<String> evidence = reply.evidence().stream()
 					.filter(number -> read.books().containsKey(number) || read.policies().contains(number)).distinct().toList();
-			String known = read.instructions() + "\n"
-					+ read.messages().stream().map(Message::content).collect(Collectors.joining("\n"));
 			used = evidence.isEmpty() ? "0" : String.join(",", evidence);
 			String answer = NUMBERS.matcher(reply.answer()).replaceAll("");
-			int amounts = Amounts.unknown(answer, known).size();
-			if (amounts > 0) {
-				log.warn("Chat: the answer has {} amounts that the AI was not told", amounts);
-			}
 			List<Long> recommended = reply.bookIds().stream().filter(read.books()::containsValue).distinct()
 					.limit(MOST_BOOKS_IN_ANSWER).toList();
 			// Read again, so price and condition are current. A book that was sold in the meantime has no card.
