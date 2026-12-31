@@ -22,9 +22,11 @@ class KnowledgeUpdates {
 	private static final Logger log = LoggerFactory.getLogger(KnowledgeUpdates.class);
 
 	private final KnowledgeDocuments documents;
+	private final EmbeddingQueue queue;
 
-	KnowledgeUpdates(KnowledgeDocuments documents) {
+	KnowledgeUpdates(KnowledgeDocuments documents, EmbeddingQueue queue) {
 		this.documents = documents;
+		this.queue = queue;
 	}
 
 	@EventListener
@@ -60,7 +62,7 @@ class KnowledgeUpdates {
 				group = documents.compareBooks(group.last());
 			}
 			documents.updatePolicies();
-			int retried = documents.retryFailed();
+			int retried = queue.retryFailed();
 			if (repaired > 0 || retried > 0) {
 				log.info("Compared the knowledge of the chatbot: updated {} books, {} failed texts are tried again.",
 						repaired, retried);

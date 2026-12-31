@@ -100,14 +100,6 @@ class KnowledgeDocuments {
 	record Comparison(List<Long> different, Long last) {
 	}
 
-	/** Gives documents whose vector could not be made another round of attempts. Returns their number. */
-	int retryFailed() {
-		return jdbc.sql("""
-				UPDATE knowledge_document SET status = 'WAITING', attempts = 0, next_attempt_at = now()
-				WHERE status = 'FAILED'
-				""").update();
-	}
-
 	/**
 	 * Until the end of the transaction. Otherwise a book that is saved while its category is renamed could keep the old
 	 * name. What is read after this includes everything that others have saved before.

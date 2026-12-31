@@ -347,7 +347,7 @@ The vectors are made in the background. New and changed books follow within seco
 vectors are made again. **Switch off:** empty `EMBEDDING_PROVIDER`.
 
 When the service fails, the server tries again by itself, first after a minute, then less and less often, and at least once a
-day. The reason is in the log:
+day. With `ollama`, it also continues at most about 10 minutes after Ollama works again. The reason is in the log:
 
 ```sh
 docker compose logs api | grep -i vector
