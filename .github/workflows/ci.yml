@@ -19,6 +19,7 @@ jobs:
           java-version: 21
           cache: maven
       - run: ./mvnw -B -ntp verify
+      - run: sh src/test/deploy/scripts.sh
 
   image:
     runs-on: ubuntu-latest
