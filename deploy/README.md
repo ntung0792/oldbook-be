@@ -112,6 +112,9 @@ sudo install -d -o root -g you -m 2750 backups
 
 The 2 in 2750 gives every new backup the same group as the folder. Edit the settings with `sudo nano .env`.
 
+Before you paste several commands at once, run `sudo -v` alone. Otherwise the question for the password can swallow the next
+lines.
+
 1. In the DNS, give the domain and `www` one A record each, with the address of the server. Remove every other A and AAAA
    record of both names, and switch off any proxy or CDN of the DNS provider. With a proxy, it could read the passwords of
    your customers, and the store could not tell visitors apart. Check both names, for example with
@@ -495,7 +498,8 @@ to `crontab -e`, on a server with `sudo crontab -e`:
 0 2 * * * /opt/oldbook/backup.sh > /opt/oldbook/backup.log 2>&1
 ```
 
-The time is in the time zone of the server, which `timedatectl` shows.
+The time is in the time zone of the server, which `timedatectl` shows. Many servers use UTC. Then `0 19 * * *` is 02:00 in
+Vietnam. If `crontab` is missing, install it with `sudo apt install --no-install-recommends cron`.
 
 **Keep a copy on your own computer.** A backup on the same server is lost together with the server. Put `copy-backup.sh`
 into a folder on your computer and run it there at least once a week. On Windows, use Git Bash:
