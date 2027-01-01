@@ -167,7 +167,7 @@ the store would open, but `backup.sh` would fail.
 that contains a deleted book. Everything else about such an order works.
 
 **The update with the monitoring** changes no data, and the monitoring is off until you set it up. Copy the new
-`compose.yaml` and the folder `monitoring` into the folder of the installation, and update the website and the server
+`compose.yaml`, `backup.sh`, `check-monitoring.sh` and the folder `monitoring` into the folder of the installation, and update the website and the server
 together. See [Monitoring](#monitoring). For a rollback, switch the monitoring off first, then put the old versions and
 the old `compose.yaml` back.
 
@@ -462,41 +462,54 @@ These steps are for Ubuntu.
 
 ## Alerts and regular checks
 
-The store does not send these alerts itself, because a server that is off cannot report anything. Two outside services
-do it for free: DigitalOcean, and [Healthchecks.io](https://healthchecks.io) for the backup. **Without this setup, no
-alert reaches you.** It needs a server with a public address, so there is nothing to set up on your own computer.
+A server that is off cannot report anything. So the alerts come from two sides:
+
+| From | Alerts |
+|---|---|
+| Outside: [UptimeRobot](https://uptimerobot.com) | The store cannot be reached |
+| Outside: [Healthchecks.io](https://healthchecks.io) | The backup failed or is missing. The monitoring is silent, or the certificate ends soon |
+| The [monitoring](#monitoring) on the server | Everything else: errors, slow answers, database, disk, memory |
+
+Both outside services have a free plan. **Without this setup, no alert reaches you.** It needs a server with a public
+address, so there is nothing to set up on your own computer.
 
 ### Set up
 
-1. In DigitalOcean's panel, create one uptime check for `https://your-address/api/health`. Add an alert for "down" after
-   5 minutes, and one for the certificate at 7 days.
-2. Turn on DigitalOcean's metrics for the server. Add an alert for disk above 85%, and one for memory above 90% for
-   15 minutes.
-3. Create one check at Healthchecks.io: every day at 02:00, in the time zone of the server (`timedatectl` shows it), with
-   a grace time of 2 hours. Copy its address, which contains a secret ID. Keep it only on the server.
-4. Replace the line of the daily backup in `crontab -e`. It then also sends the result, 0 for success:
+1. Switch on the [monitoring](#monitoring) and its [alerts by email](#alerts-by-email).
+2. At UptimeRobot, create one check of the type HTTP for `https://your-address/api/health`, every 5 minutes, with your email
+   address.
+3. At Healthchecks.io, create two checks. Each has its own address, which contains a secret ID. Keep both only on the
+   server.
+
+   | Check | Period | Grace time |
+   |---|---|---|
+   | Backup | Every day at 02:00, in the time zone of the server (`timedatectl` shows it) | 2 hours |
+   | Monitoring | 10 minutes | 20 minutes |
+
+4. Put both lines in `crontab -e`. The first replaces the line of the daily backup. It also sends the result, 0 for success:
 
    ```
-   0 2 * * * /opt/oldbook/backup.sh > /opt/oldbook/backup.log 2>&1; curl -fsS -m 10 --retry 5 -o /dev/null "https://hc-ping.com/your-secret-id/$?"
+   0 2 * * * /opt/oldbook/backup.sh > /opt/oldbook/backup.log 2>&1; curl -fsS -m 10 --retry 5 -o /dev/null "https://hc-ping.com/secret-id-of-backup/$?"
+   */10 * * * * /opt/oldbook/check-monitoring.sh https://hc-ping.com/secret-id-of-monitoring > /opt/oldbook/check-monitoring.log 2>&1
    ```
 
-5. Try the alerts before you open the store: stop the database for 10 minutes with `docker compose stop db`, run the line
-   from `crontab` once with the store open and once with the database stopped, and leave out one night's backup. Each
-   problem has to arrive as an email.
+5. Try the alerts before you open the store. Each problem has to arrive as an email:
+   - Stop the database for 10 minutes with `docker compose stop db`, then start it with `docker compose start db`.
+   - Run the line of the backup once with the store open, and once with the database stopped.
+   - Leave out one night's backup.
+   - Stop Grafana for 40 minutes with `docker compose stop grafana`, then start it again.
 
 ### What to do
 
 | Email | What to do |
 |---|---|
 | Store unreachable | See the steps below |
-| Disk above 85% | `docker system df` shows what uses the space. `docker images` shows images of old versions. Remove them by name with `docker image rm`. Look at `backups/` as well. If that is not enough, get a larger disk |
-| Memory above 90% | `docker stats --no-stream` shows the largest part. Restart it, for example `docker compose restart api`. If this happens often, take a server with 4 GB |
+| The disk is almost full | `docker system df` shows what uses the space. `docker images` shows images of old versions. Remove them by name with `docker image rm`. Look at `backups/` as well. If that is not enough, get a larger disk |
+| The server has little memory left | "Infrastructure" shows which part grew. Restart it, for example `docker compose restart api`. If this happens often, the server is too small |
 | Customers see errors | Open "Application Overview" and read "Newest errors". If it began right after an update, [roll back](#update-and-roll-back) |
 | The store is slow | "Slowest addresses" shows which pages. Look at the processor in "Infrastructure". If one part uses it all, restart that part |
 | Java memory is almost full | `docker compose restart api`. If it comes back within days, the store has a fault or needs more memory |
 | The database does not answer | `docker compose ps db` and `docker compose logs --tail 100 db`. Check the disk with `df -h`, then `docker compose restart db` |
-| The disk is almost full | The same as "Disk above 85%" |
-| The server has little memory left | The same as "Memory above 90%" |
 | A part of the store is in trouble | `docker compose logs --tail 100` with the name from the email. Restarting it helps for now |
 | Measurements are missing | "store": the server does not run, see the steps below. Another name: `docker compose up -d --wait` starts missing parts |
 | Monitoring silent | Run the line of `check-monitoring.sh` from `crontab` yourself. It stops at the part that does not work. If Grafana and Prometheus work, look at the certificate with `docker compose logs web` |
@@ -506,7 +519,7 @@ alert reaches you.** It needs a server with a public address, so there is nothin
 When the store cannot be reached:
 
 1. Open it yourself. If it works, look again later.
-2. If you cannot connect to the server, look at it in DigitalOcean's panel and restart it there.
+2. If you cannot connect to the server, look at it in the panel of its provider and restart it there.
 3. `docker compose ps` shows which part is stopped or unhealthy. Read its last lines, for example
    `docker compose logs --tail 100 api`.
 4. Check the disk with `df -h`. A full disk often stops the database.
@@ -514,7 +527,21 @@ When the store cannot be reached:
    [roll back](#update-and-roll-back).
 6. Only if the data is damaged, [restore](#back-up-and-restore) the newest backup into a new installation.
 
-### Look into the logs
+### Find the cause of a problem
+
+1. Open Grafana and choose the time of the problem at the top right.
+2. **Application Overview:** when did it begin? Did requests fail, or were they only slow? "Newest errors" often names the
+   cause.
+3. **JVM and Database:** if the database was not reachable or requests waited for a connection, look for the cause there.
+4. **Infrastructure:** was the processor, the memory or the disk full? Did a part start again?
+5. "Logs of the same time" shows everything the server wrote. An update in the minutes before is the most likely cause.
+
+### Silence alerts during planned work
+
+Before a long repair or a load test: in Grafana, open "Alerting", "Silences", "Add silence". Set the end, and as label
+`grafana_folder` = `Alerts`. The outside checks keep working. An ordinary update needs no silence.
+
+### Look into the logs without Grafana
 
 The logs contain no personal details.
 
@@ -527,9 +554,12 @@ docker compose logs --tail 100 db                                       # The da
 
 ### Every month
 
-Together with the updates, about 10 minutes: look at the curves for memory and disk in DigitalOcean's panel, look for
-failed emails, and check that the copy of the backups on your other computer is from the last days. No alert covers failed
-emails and that copy.
+Together with the updates, about 10 minutes:
+
+- In "Infrastructure", look at memory and disk of the last 15 days. Is something growing?
+- Look for failed emails: in Grafana, "Explore", "Loki", `{service="api"} |= "was not sent"`. No alert covers them.
+- Check that the copy of the backups on your other computer is from the last days. No alert covers it either.
+- New versions of the monitoring come with an update of `compose.yaml`. Do not change them on the server.
 
 ## Monitoring
 
@@ -544,8 +574,8 @@ them in Grafana, from any device.
 | Node Exporter, cAdvisor | Measure the server and every container |
 | Grafana | Shows everything |
 
-In a short test on 2027-01-02 they used about 450 MB of memory together. Their limits allow 1.5 GB, because the use grows
-with the days. They need about 7 GB of disk. A server with 2 GB is too small. Their data is not in the
+In a test on 2027-01-02 they used up to 660 MB of memory together, on a development computer. Their limits allow about
+1.5 GB, because the use grows with the days. They need about 7 GB of disk at most. A server with 2 GB is too small. Their data is not in the
 backup, because the store does not need it.
 
 ### Switch on
@@ -588,14 +618,8 @@ store, see [Emails about orders](#emails-about-orders). You get one when
 A second email follows when everything is fine again. A problem that lasts is repeated once a day. [What to do](#what-to-do)
 has a line for each of them. The emails contain no data of customers.
 
-**When the monitoring itself stops**, it cannot send an email. So `check-monitoring.sh` sends a message to
-[Healthchecks.io](https://healthchecks.io) while Grafana and Prometheus work and the certificate is valid for 7 more days.
-When the messages stop, Healthchecks.io sends you an email. Create a check there with a period of 10 minutes and a grace
-time of 20 minutes, and add this line in `crontab -e`, with the address of your check:
-
-```
-*/10 * * * * /opt/oldbook/check-monitoring.sh https://hc-ping.com/your-secret-id > /opt/oldbook/check-monitoring.log 2>&1
-```
+**When the monitoring itself stops**, it cannot send an email. Then the messages of `check-monitoring.sh` to Healthchecks.io
+stop as well, and Healthchecks.io sends you one. [Set up](#set-up) shows how to switch it on.
 
 ### A public address for Grafana
 
