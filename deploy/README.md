@@ -151,8 +151,8 @@ account, secrets and settings. Browsers do keep one owner sign-in and one custom
 the newer database, unless the notes of an update say otherwise. In that case, restore the backup from before the update.
 Orders that came in after it are then missing.
 
-If the connection breaks during an update, connect again and look at `docker compose ps`. Then run the update again, or
-roll back.
+If the connection breaks during an update, connect again and run `docker compose up -d --wait`. This starts the versions
+that worked before. Then try the update again.
 
 **The update that adds customer accounts** keeps all existing orders as they are. They stay guest orders: customers
 find them with the order code and phone number as before, and they never appear in an account. The owner has to sign in

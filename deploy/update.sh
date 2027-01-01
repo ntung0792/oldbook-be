@@ -16,7 +16,15 @@ works() {
 	case $address in http*) ;; *) address=https://$address ;; esac
 	docker compose exec -T api curl -fsSk --fail-early -m 20 --connect-to ::web: -o /dev/null "$address/" -o /dev/null "$address/api/books"
 }
-start() { docker compose up -d --wait --wait-timeout 300 && works; }
+# These versions come before those in .env, which always names the versions that worked last. So nothing is forgotten when
+# the connection breaks meanwhile.
+start() { SERVER_VERSION=$1 WEBSITE_VERSION=$2 docker compose up -d --wait --wait-timeout 300 && works; }
+
+exec 9> .update.lock
+if ! flock -n 9; then
+	echo "Another update is still running. Nothing was changed." >&2
+	exit 1
+fi
 
 old_server=$(setting SERVER_VERSION)
 old_website=$(setting WEBSITE_VERSION)
@@ -30,16 +38,15 @@ done
 ./backup.sh
 
 echo "To go back later: ./update.sh $old_server $old_website"
-set_versions "$new_server" "$new_website"
-if start; then
+if start "$new_server" "$new_website"; then
+	set_versions "$new_server" "$new_website"
 	echo "The store works with the new versions."
 	exit
 fi
 
 echo "The new versions do not work. These are their last messages:" >&2
 docker compose logs --tail 30 api web >&2 || true
-set_versions "$old_server" "$old_website"
-if start; then
+if start "$old_server" "$old_website"; then
 	echo "The update failed. The store works again with the old versions." >&2
 else
 	echo "The update failed, and the old versions do not work either. Look at: docker compose ps" >&2
