@@ -30,7 +30,7 @@ class MusicController {
 	record NameInput(@NotBlank @Size(max = 100) String name) {
 	}
 
-	record OrderInput(@NotNull List<@NotNull UUID> ids) {
+	record MusicOrder(@NotNull List<@NotNull UUID> ids) {
 	}
 
 	private final MusicService music;
@@ -58,7 +58,7 @@ class MusicController {
 
 	@PutMapping("/admin/music-order")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void order(@Valid @RequestBody OrderInput input) {
+	void order(@Valid @RequestBody MusicOrder input) {
 		music.order(input.ids());
 	}
 
