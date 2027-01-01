@@ -14,6 +14,7 @@ the data differ. Run every command in the folder of the installation, unless a s
 - [Help a customer who forgot the password](#help-a-customer-who-forgot-the-password)
 - [When a customer deletes the account](#when-a-customer-deletes-the-account)
 - [Back up and restore](#back-up-and-restore)
+- [Check the store](#check-the-store)
 - [Protect the server](#protect-the-server)
 - [Alerts and regular checks](#alerts-and-regular-checks)
 - [Monitoring](#monitoring)
@@ -31,14 +32,19 @@ docker build -t oldbook-be:$SERVER "https://github.com/ntung0792/oldbook-be.git#
 docker build -t oldbook-fe:$WEBSITE "https://github.com/ntung0792/oldbook-fe.git#$WEBSITE"
 ```
 
-To copy the images to a server:
+For a store on another server, build the same images and send them there, without keeping them on your computer:
 
 ```sh
-docker save oldbook-be:$SERVER oldbook-fe:$WEBSITE | gzip | ssh you@your-server 'gunzip | docker load'
+send() {
+	docker build --provenance=false --platform linux/amd64 -t "oldbook-$1:$2" -o type=docker,dest=- \
+		"https://github.com/ntung0792/oldbook-$1.git#$2" | gzip | ssh you@your-server docker load
+}
+send be $SERVER
+send fe $WEBSITE
 ```
 
-If your computer and the server have different processors, for example a Mac with Apple silicon and an Intel server,
-add `--platform linux/amd64` to both build commands.
+It sends about 320 MB. If a build fails because something is missing ("Cannot find module"), a download was probably incomplete.
+Repeat it with `--no-cache-filter build` after `docker build`.
 
 ## Install
 
@@ -52,7 +58,8 @@ add `--platform linux/amd64` to both build commands.
    ```
 
 3. Fill in `.env`. The file explains every setting. Use new random values for every installation, never
-   those of another one. For a public address, first point the domain name at the server.
+   those of another one. For a public address, read [On a server with a domain](#on-a-server-with-a-domain)
+   first.
 4. Start the store. This takes up to a minute or two:
 
    ```sh
@@ -67,6 +74,31 @@ add `--platform linux/amd64` to both build commands.
 
 6. Open the address and sign in at `/quan-ly`. The store is empty. Fill in the settings and add your books. Customers
    can order as soon as a delivery fee is set.
+
+### On a server with a domain
+
+The server needs Docker with Compose, and has to be [protected](#protect-the-server). Your user needs the right to use
+Docker: `sudo usermod -aG docker "$USER"`, then sign in again. This right is as strong as `sudo`.
+
+1. In the DNS, give the domain and `www` one A record each, with the address of the server. Remove every other A and AAAA
+   record of both names, and switch off any proxy or CDN of the DNS provider. With a proxy, it could read the passwords of
+   your customers, and the store could not tell visitors apart. Check both names, for example with
+   `nslookup www.books.example.com`.
+2. Open the ports of the website: `sudo ufw allow 80/tcp` and `sudo ufw allow 443/tcp`. Port 80 is needed for the
+   certificate.
+3. In `.env`, set these two without `https://`. The second one leads visitors to the first:
+
+   ```
+   SITE_ADDRESS=books.example.com
+   REDIRECT_FROM=www.books.example.com
+   ```
+
+The web server gets the certificates at the first start and renews them by itself. They are kept in a volume, so an update
+does not ask for new ones. If the browser shows a warning, read `docker compose logs web`. Correct the cause before you
+try again, because only a few attempts an hour are allowed.
+
+As long as the delivery fee in the settings is empty, visitors can look at the store but not order. Emails, sign-in with
+Google, the assistant and the monitoring are off until you fill in their settings.
 
 ### Sample data on your own computer
 
@@ -100,13 +132,27 @@ account, secrets and settings. Browsers do keep one owner sign-in and one custom
 
 ## Update and roll back
 
-1. Make a backup first: `./backup.sh`
-2. Build the new images and copy them to the server.
-3. Write down the old `SERVER_VERSION` and `WEBSITE_VERSION` in `.env`, then replace them with the new ones.
-4. Run `docker compose up -d --wait`. The store is away for up to a minute. Database changes run by themselves.
-5. Open the store and try it. When it works, remove the replaced images on the server and on your own computer:
-   `docker image rm oldbook-be:OLD_SERVER_VERSION oldbook-fe:OLD_WEBSITE_VERSION`. Docker refuses to remove an image that
-   is in use. To go back later, build the old version again.
+1. Build the new images and send them to the server, see [Build the images](#build-the-images).
+2. Read the notes below. If `compose.yaml` or a script changed as well, copy the new files into the folder. Keep your
+   `.env`, and keep the old `compose.yaml` under another name.
+3. Start the new versions. Name both, also if only one is new:
+
+   ```sh
+   ./update.sh $SERVER $WEBSITE
+   ```
+
+   This makes a backup, starts the new versions and opens the store. Database changes run by themselves. The store is away
+   for up to a minute. If something does not work, the old versions are started again, which can take a few minutes.
+4. Open the store and try it.
+5. Keep the images of the version before, for a rollback. Remove older ones by name: `docker images "oldbook-*"` shows
+   them, `docker image rm oldbook-be:OLDER_VERSION` removes one. Docker refuses to remove an image that is in use.
+
+**Roll back:** run `./update.sh` with the old versions. Every update shows this command. The older server also works with
+the newer database, unless the notes of an update say otherwise. In that case, restore the backup from before the update.
+Orders that came in after it are then missing.
+
+If the connection breaks during an update, connect again and look at `docker compose ps`. Then run the update again, or
+roll back.
 
 **The update that adds customer accounts** keeps all existing orders as they are. They stay guest orders: customers
 find them with the order code and phone number as before, and they never appear in an account. The owner has to sign in
@@ -171,10 +217,8 @@ that contains a deleted book. Everything else about such an order works.
 together. See [Monitoring](#monitoring). For a rollback, switch the monitoring off first, then put the old versions and
 the old `compose.yaml` back.
 
-To roll back, put the old versions back in `.env` and run the same command. The older server also works with the newer
-database, unless the notes of an update say otherwise. In that case, restore the backup from step 1.
-
-If `compose.yaml` or a script changed as well, copy the new files into the folder. Keep your `.env`.
+**The update with the second address** changes no data. Copy the new `compose.yaml`, `update.sh` and `copy-backup.sh` into
+the folder. Without `REDIRECT_FROM` in `.env`, nothing changes.
 
 ## Emails about orders
 
@@ -200,7 +244,7 @@ completed or cancelled, and you hear about every new order. Without it, the chec
 
 4. Run `docker compose up -d --wait`, place an order with your own email address, and look at the order in the owner area.
 
-**On a DigitalOcean server**, ports 25, 465 and 587 are blocked. Use a mail provider that accepts port 2525, with the
+**Some server providers block the ports for email**, 25, 465 and 587. Then use a mail provider that accepts port 2525, with the
 domain of the store, and add the DNS records that the provider asks for. Without them, emails land in the spam folder.
 
 If an email cannot be sent, the store tries again for 24 hours. The order page shows this. To see the reason, run
@@ -418,15 +462,24 @@ to `crontab -e`:
 0 2 * * * /opt/oldbook/backup.sh > /opt/oldbook/backup.log 2>&1
 ```
 
-**Keep a copy somewhere else.** A backup on the same server is lost together with the server. Run this on another
-computer every day:
+The time is in the time zone of the server, which `timedatectl` shows.
+
+**Keep a copy on your own computer.** A backup on the same server is lost together with the server. Put `copy-backup.sh`
+into a folder on your computer and run it there at least once a week. On Windows, use Git Bash:
 
 ```sh
-rsync -a you@your-server:/opt/oldbook/backups/ oldbook-backups/
+sh copy-backup.sh you@your-server
 ```
 
-Backups contain customers' names, phone numbers and addresses. Keep them where only you can read them. Also keep a copy
-of `.env` in a password manager, because the backup does not contain it.
+- It copies the newest backup into `oldbook-backups` and compares the checksums of both sides. A copy that is not complete
+  keeps the name `.unfinished`.
+- After that, it deletes copies that are older than 14 days, or `KEEP_DAYS`. Without a new copy, nothing is deleted.
+- If the server is lost, everything since the last copy is lost. So run it more often when many orders come in.
+- **Encryption:** SSH encrypts the way to your computer. The files themselves are not encrypted, and contain customers'
+  names, phone numbers and addresses. So the disk must be encrypted: on Windows, switch on "Device encryption" or
+  BitLocker. Keep the folder out of OneDrive and other shared folders.
+
+Also keep a copy of `.env` in a password manager, because the backup does not contain it.
 
 **Restore.** Always restore into a new, empty installation:
 
@@ -443,6 +496,17 @@ of `.env` in a password manager, because the backup does not contain it.
 Try this once before you open the store to customers, and then every 3 months, on your own computer. Leave the mail
 settings empty, so no customer gets an email. Delete this installation afterwards with `docker compose down --volumes`
 **in its own folder**, and then the folder, because both contain customers' data.
+
+## Check the store
+
+```sh
+docker compose ps                                # All parts run, and db and api are "healthy"
+curl -fsS https://books.example.com/api/health   # "UP" means that the server and the database work
+docker compose logs --tail 100 api               # Messages of the server. Also: web, db
+```
+
+[Look into the logs without Grafana](#look-into-the-logs-without-grafana) shows more ways. After a restart of the server,
+all parts start by themselves.
 
 ## Protect the server
 

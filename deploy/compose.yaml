@@ -64,7 +64,10 @@ services:
     image: oldbook-fe:${WEBSITE_VERSION:?Set WEBSITE_VERSION in .env}
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env}
-      # The second address, for Grafana. Without MONITOR_ADDRESS, it does not exist.
+      # Another address that only leads to the store. Without REDIRECT_FROM, it does not exist.
+      REDIRECT: ${REDIRECT_FROM:+on}
+      REDIRECT_FROM: ${REDIRECT_FROM:-}
+      # The address for Grafana. Without MONITOR_ADDRESS, it does not exist.
       MONITOR: ${MONITOR_ADDRESS:+on}
       MONITOR_ADDRESS: ${MONITOR_ADDRESS:-}
       MONITOR_LOGIN: ${MONITOR_ADDRESS:+${MONITOR_LOGIN:?Set MONITOR_LOGIN in .env}}
