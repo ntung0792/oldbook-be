@@ -104,6 +104,10 @@ server:
   # Takes the visitor's address from the web server in front. Tomcat trusts this header only from private addresses.
   forward-headers-strategy: native
 
+# Prometheus sends this key to read the measurements. Empty turns them off.
+metrics:
+  key: ${METRICS_KEY:}
+
 # Sign-in cookies are sent over encrypted connections only.
 secure-cookies: true
 
@@ -114,7 +118,12 @@ management:
     web:
       base-path: /api
       exposure:
-        include: health
+        # Health is public. The measurements need the key, see SecurityConfig.
+        include: health,prometheus
+  metrics:
+    distribution:
+      # Counts how many requests were faster than each of these times. Few steps keep the measurements small.
+      slo.http.server.requests: 25ms,50ms,100ms,250ms,500ms,1s,2s,5s,10s,25s
 
 springdoc:
   api-docs:
