@@ -2,7 +2,8 @@
 # Saves the database and the photos of this installation in a new folder under backups/.
 set -eu
 cd "$(dirname "$0")"
-umask 077
+# The group of the folder backups/ may read the backups, for a copy on another computer. Nobody else can. See README.md.
+umask 027
 
 name=$(date +%Y-%m-%d-%H%M%S)
 folder=backups/$name

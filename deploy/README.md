@@ -32,18 +32,28 @@ docker build -t oldbook-be:$SERVER "https://github.com/ntung0792/oldbook-be.git#
 docker build -t oldbook-fe:$WEBSITE "https://github.com/ntung0792/oldbook-fe.git#$WEBSITE"
 ```
 
-For a store on another server, build the same images and send them there, without keeping them on your computer:
+For a store on another server, build the same images into two files, without keeping the images on your computer, and send
+them there, about 320 MB:
 
 ```sh
-send() {
-	docker build --provenance=false --platform linux/amd64 -t "oldbook-$1:$2" -o type=docker,dest=- \
-		"https://github.com/ntung0792/oldbook-$1.git#$2" | gzip | ssh you@your-server docker load
+pack() {
+	docker build --provenance=false --platform linux/amd64 -t "oldbook-$1:$2" -o type=docker,dest=oldbook-$1.tar \
+		"https://github.com/ntung0792/oldbook-$1.git#$2" && gzip -f oldbook-$1.tar
 }
-send be $SERVER
-send fe $WEBSITE
+pack be $SERVER
+pack fe $WEBSITE
+scp oldbook-be.tar.gz oldbook-fe.tar.gz you@your-server:
 ```
 
-It sends about 320 MB. If a build fails because something is missing ("Cannot find module"), a download was probably incomplete.
+Then, on the server:
+
+```sh
+sudo docker load -i oldbook-be.tar.gz
+sudo docker load -i oldbook-fe.tar.gz
+rm oldbook-be.tar.gz oldbook-fe.tar.gz
+```
+
+If a build fails because something is missing ("Cannot find module"), a download was probably incomplete.
 Repeat it with `--no-cache-filter build` after `docker build`.
 
 ## Install
@@ -77,8 +87,30 @@ Repeat it with `--no-cache-filter build` after `docker build`.
 
 ### On a server with a domain
 
-The server needs Docker with Compose, and has to be [protected](#protect-the-server). Your user needs the right to use
-Docker: `sudo usermod -aG docker "$USER"`, then sign in again. This right is as strong as `sudo`.
+The server needs Docker with Compose, and has to be [protected](#protect-the-server).
+
+**The installation belongs to root.** Do not add your user to the group `docker`: it gives full control of the server
+without a password. So on the server, **put `sudo` before every `docker` command and every script of this guide**, and use
+`sudo crontab -e`. Instead of steps 1 and 2 above, with the full commit ID of the server and the name of your user:
+
+```sh
+SERVER=0123456789abcdef0123456789abcdef01234567
+sudo install -d -o root -g root -m 755 /opt/oldbook
+curl -fsSL "https://github.com/ntung0792/oldbook-be/archive/$SERVER.tar.gz" | sudo tar -xz -C /opt/oldbook \
+	--strip-components=2 --no-same-owner --no-same-permissions "oldbook-be-$SERVER/deploy"
+cd /opt/oldbook
+sudo install -o root -g root -m 600 .env.example .env
+sudo install -d -o root -g you -m 2750 backups
+```
+
+| What | Owner and group | Rights | Your user without `sudo` |
+|---|---|---|---|
+| `/opt/oldbook` and the scripts | root, root | 755 | Can read, not change |
+| `.env` with the secrets | root, root | 600 | Nothing |
+| `backups` and the folders in it | root, your user | 2750 | Can read and copy, not change or delete |
+| The files of a backup | root, your user | 640 | Can read and copy, not change or delete |
+
+The 2 in 2750 gives every new backup the same group as the folder. Edit the settings with `sudo nano .env`.
 
 1. In the DNS, give the domain and `www` one A record each, with the address of the server. Remove every other A and AAAA
    record of both names, and switch off any proxy or CDN of the DNS provider. With a proxy, it could read the passwords of
@@ -134,7 +166,8 @@ account, secrets and settings. Browsers do keep one owner sign-in and one custom
 
 1. Build the new images and send them to the server, see [Build the images](#build-the-images).
 2. Read the notes below. If `compose.yaml` or a script changed as well, copy the new files into the folder. Keep your
-   `.env`, and keep the old `compose.yaml` under another name.
+   `.env`, and keep the old `compose.yaml` under another name. On a server, the command with `curl` from
+   [On a server with a domain](#on-a-server-with-a-domain) does this. It does not touch `.env` and `backups`.
 3. Start the new versions. Name both, also if only one is new:
 
    ```sh
@@ -456,7 +489,7 @@ docker compose exec db psql -U oldbook -c "DELETE FROM customer WHERE phone = '0
 **Back up.** `./backup.sh` saves the database and all photos in a new folder under `backups/`. The store stays open.
 The script reads both files again before it finishes. If something fails, the folder keeps the name `.unfinished` and must
 not be used. Backups older than 14 days are deleted. To keep them longer, set `KEEP_DAYS`. For a daily backup at 02:00, add this
-to `crontab -e`:
+to `crontab -e`, on a server with `sudo crontab -e`:
 
 ```
 0 2 * * * /opt/oldbook/backup.sh > /opt/oldbook/backup.log 2>&1
@@ -478,6 +511,9 @@ sh copy-backup.sh you@your-server
 - **Encryption:** SSH encrypts the way to your computer. The files themselves are not encrypted, and contain customers'
   names, phone numbers and addresses. So the disk must be encrypted: on Windows, switch on "Device encryption" or
   BitLocker. Keep the folder out of OneDrive and other shared folders.
+
+On the server, your user can read the backups but not delete them. So protect your SSH key with a passphrase: whoever has
+the key can read the backups too.
 
 Also keep a copy of `.env` in a password manager, because the backup does not contain it.
 
@@ -550,7 +586,7 @@ address, so there is nothing to set up on your own computer.
    | Backup | Every day at 02:00, in the time zone of the server (`timedatectl` shows it) | 2 hours |
    | Monitoring | 10 minutes | 20 minutes |
 
-4. Put both lines in `crontab -e`. The first replaces the line of the daily backup. It also sends the result, 0 for success:
+4. Put both lines in `sudo crontab -e`. The first replaces the line of the daily backup. It also sends the result, 0 for success:
 
    ```
    0 2 * * * /opt/oldbook/backup.sh > /opt/oldbook/backup.log 2>&1; curl -fsS -m 10 --retry 5 -o /dev/null "https://hc-ping.com/secret-id-of-backup/$?"
