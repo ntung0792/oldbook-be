@@ -13,7 +13,9 @@ mkdir -p "$folder.unfinished"
 docker compose exec -T db pg_dump -U oldbook -Fc \
 	--exclude-table-data=login --exclude-table-data=refresh_token --exclude-table-data='spring_session*' \
 	oldbook > "$folder.unfinished/database.dump"
-docker compose run --rm -T --no-deps --entrypoint tar api -C /photos -cf - . > "$folder.unfinished/photos.tar"
+# A photo may arrive meanwhile. tar then ends with 1, and the copy is still complete. Real errors end with 2.
+docker compose run --rm -T --no-deps --entrypoint sh api -c 'tar -C /photos -cf - . || [ $? -eq 1 ]' \
+	> "$folder.unfinished/photos.tar"
 
 # Reads both files from beginning to end. A damaged one stops the script, and the folder stays unfinished.
 docker compose exec -T db pg_restore -f /dev/null < "$folder.unfinished/database.dump"

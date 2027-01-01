@@ -182,7 +182,7 @@ services:
       - /var/lib/docker:/var/lib/docker:ro
     networks: [monitoring]
     cpus: 0.25
-    mem_limit: 192m
+    mem_limit: 96m
 
   # Keeps the logs of all parts, also those of containers that an update has replaced.
   loki:
