@@ -28,7 +28,7 @@ import jakarta.validation.constraints.Size;
  */
 record OrderInput(
 		@NotNull UUID idempotencyKey,
-		@NotEmpty @Size(max = 100) List<@NotNull @Valid Item> items,
+		@NotEmpty @Size(max = 1000) List<@NotNull @Valid Item> items,
 		@NotNull Integer deliveryFee,
 		@NotNull @Size(min = 2, max = 100) String recipientName,
 		@NotNull @Pattern(regexp = PhoneNumber.PATTERN) String phone,

@@ -27,9 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class CatalogueService {
 
-	/** The most copies in one order. For more, the customer contacts the store. */
-	public static final int MAX_COPIES = 10;
-
 	private static final int PAGE_SIZE = 20;
 
 	/** An empty list of categories or conditions means all of them. */
@@ -99,20 +96,18 @@ public class CatalogueService {
 				.collect(Collectors.toMap(BookCard::id, Function.identity()));
 
 		long subtotal = 0;
-		int copies = 0;
 		for (CartItemInput item : items) {
 			int available = quantities.getOrDefault(item.bookId(), 0);
 			if (available > 0) {
 				subtotal += (long) cards.get(item.bookId()).price() * Math.min(item.quantity(), available);
 			}
-			copies += item.quantity();
 		}
 		StoreSettings settings = store.settings();
 		return new Cart(
 				items.stream().map(item -> new CartItem(item.bookId(), quantities.getOrDefault(item.bookId(), 0),
 						cards.get(item.bookId()))).toList(),
 				subtotal, settings.isCheckoutOpen() ? settings.deliveryFeeFor(subtotal) : null,
-				settings.freeDeliveryFromFor(subtotal), settings.isCheckoutOpen(), MAX_COPIES, copies > MAX_COPIES);
+				settings.freeDeliveryFromFor(subtotal), settings.isCheckoutOpen());
 	}
 
 	private List<BookCard> cards(List<Book> found) {
