@@ -56,7 +56,7 @@ Docker must be running, because the tests use a real PostgreSQL.
 | `CHAT_PROVIDERS` | The order in which the services are asked. The default is `openai,anthropic,ollama`. |
 | `OPENAI_TIMEOUT`, `ANTHROPIC_TIMEOUT`, `OLLAMA_TIMEOUT`, `CHAT_TIMEOUT` | The longest time for each service, and for all together. The defaults are `8s`, `8s`, `20s` and `25s`. |
 | `CHAT_CONTEXT_TOKENS` | The space for the question, the conversation, and the books and policies that the search found. The default is 6,000 estimated tokens, and the smallest value 5,900. |
-| `PHOTO_DIR` | The folder for uploaded photos. The web server shows it under `/photos`. Required. |
+| `PHOTO_DIR` | The folder for uploaded photos, and for the music of the radio in its folder `music`. The web server shows it under `/photos`. Required. |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | The database connection. Required. |
 
 The `local` profile sets all of these for development. It keeps photos in `local-photos` and shows them
@@ -87,8 +87,8 @@ are made up.
 
 ## Where things are
 
-Each business area has its own package under `com.oldbook`: `store`, `owner`, `customer`, `catalog`, `photo` and
-`order`. The `signin` package has the tokens, their cookies and the rules for who may use which address. The `sample`
+Each business area has its own package under `com.oldbook`: `store`, `owner`, `customer`, `catalog`, `photo`, `music`
+and `order`. The `signin` package has the tokens, their cookies and the rules for who may use which address. The `sample`
 package has the sample data for development. The `common` package has the shared error format, request log, passwords
 and attempt limits. The rules for changing an order are in `order/Order.java`. Database changes are in
 `src/main/resources/db/migration`, named by date and time.
