@@ -1,11 +1,19 @@
 # One complete installation. Its settings come from the .env file in the same folder. See README.md.
 x-common: &common
   restart: unless-stopped
+  # When all processors are busy, the store comes before the monitoring and Ollama.
+  cpu_shares: 1024
   logging:
     driver: json-file
     options:
       max-size: 10m
       max-file: "3"
+
+# The parts of the monitoring start only with COMPOSE_PROFILES=monitoring. See "Monitoring" in README.md.
+x-monitoring: &monitoring
+  profiles: [monitoring]
+  cpu_shares: 256
+  security_opt: ["no-new-privileges:true"]
 
 x-server: &server
   image: oldbook-be:${SERVER_VERSION:?Set SERVER_VERSION in .env}
@@ -56,6 +64,11 @@ services:
     image: oldbook-fe:${WEBSITE_VERSION:?Set WEBSITE_VERSION in .env}
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env}
+      # The second address, for Grafana. Without MONITOR_ADDRESS, it does not exist.
+      MONITOR: ${MONITOR_ADDRESS:+on}
+      MONITOR_ADDRESS: ${MONITOR_ADDRESS:-}
+      MONITOR_LOGIN: ${MONITOR_ADDRESS:+${MONITOR_LOGIN:?Set MONITOR_LOGIN in .env}}
+    networks: [default, dashboards]
     ports:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
@@ -69,7 +82,7 @@ services:
 
   api:
     <<: [*common, *server]
-    networks: [default, ollama]
+    networks: [default, ollama, measurements]
     # The name of this computer, for an Ollama that is installed on it without Docker.
     extra_hosts: ["host.docker.internal:host-gateway"]
     healthcheck:
@@ -117,16 +130,150 @@ services:
     volumes:
       - ollama:/root/.ollama
     networks: [ollama]
+    cpu_shares: 256
     cpus: ${OLLAMA_CPUS:-3}
     mem_limit: ${OLLAMA_MEMORY:-4g}
     # Without swap, so it is stopped at its limit and does not slow down the whole computer.
     memswap_limit: ${OLLAMA_MEMORY:-4g}
 
+  # Collects the measurements and keeps them for 15 days, or less if they need more than 2 GB.
+  prometheus:
+    <<: [*monitoring, *common]
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=2GB
+    secrets: [metrics_key]
+    volumes:
+      - ./monitoring/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - prometheus:/prometheus
+    networks: [monitoring, measurements]
+    cpus: 0.5
+    mem_limit: 256m
+
+  # Measures the processor, memory and disk of the whole server.
+  node-exporter:
+    <<: [*monitoring, *common]
+    image: prom/node-exporter:v1.13.1
+    command: [--path.rootfs=/host]
+    pid: host
+    volumes:
+      - /:/host:ro
+    networks: [monitoring]
+    cpus: 0.1
+    mem_limit: 64m
+
+  # Measures every container, and the network of the server.
+  cadvisor:
+    <<: [*monitoring, *common]
+    image: ghcr.io/google/cadvisor:v0.62.0
+    command:
+      - --docker_only=true
+      - --enable_metrics=cpu,memory,network
+      - --housekeeping_interval=30s
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.service,com.docker.compose.project
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+    networks: [monitoring]
+    cpus: 0.25
+    mem_limit: 192m
+
+  # Keeps the logs of all parts, also those of containers that an update has replaced.
+  loki:
+    <<: [*monitoring, *common]
+    image: grafana/loki:3.6.24
+    command: [-config.file=/etc/loki/loki.yaml]
+    volumes:
+      - ./monitoring/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki:/loki
+    networks: [monitoring]
+    cpus: 0.5
+    mem_limit: 256m
+
+  # Reads the logs from Docker and sends them to Loki.
+  alloy:
+    <<: [*monitoring, *common]
+    image: grafana/alloy:v1.23.0
+    command: [run, --storage.path=/var/lib/alloy/data, --disable-reporting, /etc/alloy/config.alloy]
+    environment:
+      PROJECT: ${COMPOSE_PROJECT_NAME}
+    volumes:
+      - ./monitoring/alloy.alloy:/etc/alloy/config.alloy:ro
+      - alloy:/var/lib/alloy/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [monitoring]
+    cpus: 0.25
+    mem_limit: 256m
+
+  # The dashboards. Its port is open only on the server itself, for SSH. With MONITOR_ADDRESS, the web server also shows
+  # it at a public address.
+  grafana:
+    <<: [*monitoring, *common]
+    image: grafana/grafana:13.4.1
+    # Without this check, Grafana would start with the well-known password "admin".
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        if [ "$${#GF_SECURITY_ADMIN_PASSWORD}" -lt 16 ]; then
+          echo "Set GRAFANA_PASSWORD in .env, with at least 16 characters." >&2
+          exit 1
+        fi
+        exec /run.sh
+    environment:
+      GF_SECURITY_ADMIN_USER: owner
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-}
+      GF_SERVER_ROOT_URL: ${MONITOR_ADDRESS:+https://${MONITOR_ADDRESS}}
+      GF_SECURITY_COOKIE_SECURE: ${MONITOR_ADDRESS:+true}
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_PUBLIC_DASHBOARDS_ENABLED: "false"
+      GF_SNAPSHOTS_EXTERNAL_ENABLED: "false"
+      # Sends nothing to the makers of Grafana, and installs nothing by itself.
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./monitoring/grafana/sources.yaml:/etc/grafana/provisioning/datasources/sources.yaml:ro
+      - grafana:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    networks: [monitoring, dashboards]
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:3000/api/health"]
+      start_period: 90s
+      start_interval: 2s
+      interval: 30s
+    cpus: 0.5
+    mem_limit: 512m
+
 networks:
   ollama:
+  # Between the web server and Grafana.
+  dashboards:
+  # Between the server and Prometheus.
+  measurements:
+  # Between the parts of the monitoring. The store is not in it.
+  monitoring:
+
+secrets:
+  metrics_key:
+    environment: METRICS_KEY
 
 volumes:
   db:
   photos:
   certificates:
   ollama:
+  prometheus:
+  loki:
+  alloy:
+  grafana:
