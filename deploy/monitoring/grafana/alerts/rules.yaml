@@ -1,0 +1,222 @@
+# The eight alerts. Each one is checked every minute. The text goes into the email. When values are missing, an alert stays
+# as it was (KeepLast), and the last one reports it.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: store
+    folder: Alerts
+    interval: 1m
+    rules:
+      # At least 5 failed requests in 10 minutes, and more than 5% of all.
+      - uid: server-errors
+        title: Customers see errors
+        for: 0s
+        noDataState: KeepLast
+        execErrState: KeepLast
+        annotations:
+          text: >-
+            In the last 10 minutes, {{ if $values.A.Value }}{{ humanizePercentage $values.A.Value }}{{ end }} of all requests failed because of an error of the server.
+          dashboard: store-overview
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              instant: true
+              expr: |
+                sum(increase(http_server_requests_seconds_count{job="store",uri!~"/api/health|/api/prometheus",status=~"5.."}[10m]))
+                  / sum(increase(http_server_requests_seconds_count{job="store",uri!~"/api/health|/api/prometheus"}[10m]))
+                  and sum(increase(http_server_requests_seconds_count{job="store",uri!~"/api/health|/api/prometheus",status=~"5.."}[10m])) >= 5
+                  or max(up{job="store"} == 1) * 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0.05] } }]
+
+      # 95% need more than 2 seconds, with at least 20 requests in 10 minutes. The AI assistant is slow by nature and left out.
+      - uid: slow-answers
+        title: The store is slow
+        for: 0s
+        noDataState: KeepLast
+        execErrState: KeepLast
+        annotations:
+          text: >-
+            In the last 10 minutes, one of 20 requests took {{ if $values.A.Value }}{{ humanizeDuration $values.A.Value }}{{ end }} or longer. Customers wait.
+          dashboard: store-overview
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              instant: true
+              expr: |
+                histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="store",uri!~"/api/health|/api/prometheus",uri!="/api/chat"}[10m])))
+                  and sum(increase(http_server_requests_seconds_count{job="store",uri!~"/api/health|/api/prometheus",uri!="/api/chat"}[10m])) >= 20
+                  or max(up{job="store"} == 1) * 0
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [2] } }]
+
+      # More than 85% still used after the clean-up of Java.
+      - uid: java-memory
+        title: Java memory is almost full
+        for: 10m
+        noDataState: KeepLast
+        execErrState: KeepLast
+        annotations:
+          text: >-
+            {{ if $values.A.Value }}{{ humanizePercentage $values.A.Value }}{{ end }} of the memory of Java is still in use after cleaning up. The server can become slow or stop.
+          dashboard: store-java-database
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              instant: true
+              expr: |
+                max(jvm_memory_usage_after_gc{job="store",area="heap"})
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0.85] } }]
+
+      # No connection at all, or requests that wait for one.
+      - uid: database
+        title: The database does not answer
+        for: 2m
+        noDataState: KeepLast
+        execErrState: KeepLast
+        annotations:
+          text: >-
+            The server has no connection to the database, or requests wait for one. Customers probably see errors.
+          dashboard: store-java-database
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              instant: true
+              expr: |
+                max(hikaricp_connections{job="store"} == bool 0) + max(hikaricp_connections_pending{job="store"} > bool 0)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+
+      # More than 85% used.
+      - uid: disk
+        title: The disk is almost full
+        for: 5m
+        noDataState: KeepLast
+        execErrState: KeepLast
+        annotations:
+          text: >-
+            The disk {{ $labels.device }} is {{ if $values.A.Value }}{{ humanizePercentage $values.A.Value }}{{ end }} full. At 100%, the database stops.
+          dashboard: store-infrastructure
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              instant: true
+              expr: |
+                max by (device) (1 - node_filesystem_avail_bytes{job="server",fstype=~"ext4|xfs|btrfs"} / node_filesystem_size_bytes{job="server",fstype=~"ext4|xfs|btrfs"})
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0.85] } }]
+
+      # Less than 10% free.
+      - uid: server-memory
+        title: The server has little memory left
+        for: 15m
+        noDataState: KeepLast
+        execErrState: KeepLast
+        annotations:
+          text: >-
+            {{ if $values.A.Value }}{{ humanizePercentage $values.A.Value }}{{ end }} of the memory of the server is in use.
+          dashboard: store-infrastructure
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              instant: true
+              expr: |
+                max(1 - node_memory_MemAvailable_bytes{job="server"} / node_memory_MemTotal_bytes{job="server"})
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0.9] } }]
+
+      # Above 90% of its memory limit for 15 minutes, or 3 starts in an hour.
+      - uid: container
+        title: A part of the store is in trouble
+        for: 0s
+        noDataState: KeepLast
+        execErrState: KeepLast
+        annotations:
+          text: >-
+            The part "{{ $labels.service }}" used more than 90% of its memory for 15 minutes, or was started 3 times within an hour.
+          dashboard: store-infrastructure
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              instant: true
+              expr: |
+                max by (project, service) (min_over_time((container_memory_working_set_bytes{job="containers",service!=""} / (container_spec_memory_limit_bytes{job="containers",service!=""} > 0))[15m:1m]) > bool 0.9)
+                  + max by (project, service) (changes(max by (project, service) (container_start_time_seconds{job="containers",service!=""})[1h:15s]) >= bool 3)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
+
+      # A source does not answer. This is the only alert that also comes when Prometheus itself does not answer.
+      - uid: no-measurements
+        title: Measurements are missing
+        for: 10m
+        noDataState: Alerting
+        execErrState: Alerting
+        annotations:
+          text: >-
+            No measurements from "{{ $labels.job }}". If it is "store", the server of the store does not run. Without a name, Prometheus does not answer.
+          dashboard: store-overview
+        condition: B
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              instant: true
+              expr: |
+                max by (job) (up) < bool 1
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [0] } }]
