@@ -19,6 +19,10 @@ scrape_configs:
     static_configs:
       - targets: [cadvisor:8080]
     metric_relabel_configs:
+      # Leaves out containers that run only one command, such as the nightly backup.
+      - source_labels: [name]
+        regex: .+-run-[0-9a-f]+
+        action: drop
       # Short names: "service" is the name in compose.yaml, "project" the COMPOSE_PROJECT_NAME.
       - source_labels: [container_label_com_docker_compose_service]
         target_label: service

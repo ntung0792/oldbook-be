@@ -1,0 +1,8 @@
+# The dashboards come from the files in the folder "dashboards". Changes made in the browser cannot be saved.
+apiVersion: 1
+providers:
+  - name: store
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards
