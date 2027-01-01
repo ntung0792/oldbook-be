@@ -201,13 +201,21 @@ class PlaceOrderTest extends OrderTestBase {
 	}
 
 	@Test
-	void acceptsTenCopiesAtMost() throws Exception {
-		long first = book("A", 50000, 20);
+	void acceptsAnyNumberOfCopiesInStock() throws Exception {
+		long first = book("A", 50000, 300);
 		long second = book("B", 50000, 20);
-		place(order(first, 6, 50000, second, 5, 50000)).andExpect(status().isConflict())
-				.andExpect(jsonPath("$.code").value("TOO_MANY_COPIES"));
+		place(order(first, 300, 50000, second, 15, 50000).with("deliveryFee", "0")).andExpect(status().isCreated());
+		assertThat(quantity(first)).isZero();
+		assertThat(quantity(second)).isEqualTo(5);
+	}
+
+	@Test
+	void refusesATotalThatIsTooLargeToSave() throws Exception {
+		long book = book("A", 100_000_000, 30);
+		place(order(book, 21, 100_000_000).with("deliveryFee", "0")).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.fields[0].field").value("items"));
 		assertNothingSaved();
-		place(order(first, 6, 50000, second, 4, 50000).with("deliveryFee", "0")).andExpect(status().isCreated());
+		place(order(book, 20, 100_000_000).with("deliveryFee", "0")).andExpect(status().isCreated());
 	}
 
 	@Test

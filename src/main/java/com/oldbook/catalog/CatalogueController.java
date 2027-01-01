@@ -33,7 +33,7 @@ class CatalogueController {
 	record BookPhoto(@NotNull String smallUrl, @NotNull String largeUrl) {
 	}
 
-	record CartInput(@NotNull @Size(max = 100) List<@NotNull @Valid CartItemInput> items) {
+	record CartInput(@NotNull @Size(max = 1000) List<@NotNull @Valid CartItemInput> items) {
 	}
 
 	record CartItemInput(@NotNull Long bookId, @NotNull @Min(1) @Max(999) Integer quantity) {
@@ -47,8 +47,7 @@ class CatalogueController {
 	 * @param freeDeliveryFrom the amount that makes the delivery of this cart free. Missing when it is not free.
 	 */
 	record Cart(@NotNull List<CartItem> items, @NotNull Long subtotal, Integer deliveryFee,
-			Integer freeDeliveryFrom, @NotNull Boolean checkoutOpen, @NotNull Integer maxCopies,
-			@NotNull Boolean tooManyCopies) {
+			Integer freeDeliveryFrom, @NotNull Boolean checkoutOpen) {
 	}
 
 	/**

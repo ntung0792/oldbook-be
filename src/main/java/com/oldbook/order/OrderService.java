@@ -9,7 +9,6 @@ import java.util.stream.Collectors;
 
 import com.oldbook.catalog.Book;
 import com.oldbook.catalog.BookRepository;
-import com.oldbook.catalog.CatalogueService;
 import com.oldbook.common.ApiError;
 import com.oldbook.common.ApiException;
 import com.oldbook.common.AttemptLimiter;
@@ -24,6 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 class OrderService {
 
 	private static final int MAX_NEW_ORDERS_PER_PHONE = 3;
+	/** Larger totals do not fit into the column of the database. */
+	private static final long MAX_SUBTOTAL = 2_000_000_000;
 
 	record UnavailableBook(long bookId, int available) {
 	}
@@ -78,6 +79,9 @@ class OrderService {
 		Map<Long, Book> locked = lockBooks(input.items());
 		checkBooks(input.items(), locked);
 		checkPrices(input, locked, settings);
+		if (subtotal(input, locked) > MAX_SUBTOTAL) {
+			throw ApiException.invalid("items", "INVALID");
+		}
 
 		List<OrderItem> items = input.items().stream()
 				.map(item -> OrderItem.of(locked.get(item.bookId()), item.quantity()))
@@ -118,9 +122,6 @@ class OrderService {
 		}
 		if (!settings.paymentMethods().contains(input.paymentMethod())) {
 			throw new ApiException(HttpStatus.CONFLICT, "PAYMENT_METHOD_UNAVAILABLE");
-		}
-		if (input.items().stream().mapToInt(OrderInput.Item::quantity).sum() > CatalogueService.MAX_COPIES) {
-			throw new ApiException(HttpStatus.CONFLICT, "TOO_MANY_COPIES");
 		}
 	}
 

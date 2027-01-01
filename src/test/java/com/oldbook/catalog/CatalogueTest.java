@@ -188,8 +188,7 @@ class CatalogueTest {
 				.andExpect(jsonPath("$.items[3].book").isEmpty())
 				.andExpect(jsonPath("$.subtotal").value(100000))
 				.andExpect(jsonPath("$.deliveryFee").value(30000))
-				.andExpect(jsonPath("$.checkoutOpen").value(true))
-				.andExpect(jsonPath("$.tooManyCopies").value(false));
+				.andExpect(jsonPath("$.checkoutOpen").value(true));
 	}
 
 	@Test
@@ -207,15 +206,6 @@ class CatalogueTest {
 				.andExpect(jsonPath("$.freeDeliveryFrom").isEmpty());
 		jdbc.sql("UPDATE store_setting SET delivery_fee = 30000, free_delivery_from = NULL").update();
 		checkCart(book, 2).andExpect(jsonPath("$.deliveryFee").value(30000));
-	}
-
-	@Test
-	void limitsACartToTenCopies() throws Exception {
-		long first = book("A").quantity(20).save();
-		long second = book("B").quantity(20).save();
-		checkCart(first, 9, second, 1).andExpect(jsonPath("$.tooManyCopies").value(false))
-				.andExpect(jsonPath("$.maxCopies").value(10));
-		checkCart(first, 9, second, 2).andExpect(jsonPath("$.tooManyCopies").value(true));
 	}
 
 	@Test
