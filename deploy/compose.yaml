@@ -12,6 +12,7 @@ x-server: &server
   environment: &server-environment
     VISITOR_KEY: ${VISITOR_KEY:?Set VISITOR_KEY in .env}
     TOKEN_KEY: ${TOKEN_KEY:?Set TOKEN_KEY in .env}
+    METRICS_KEY: ${METRICS_KEY:-}
     GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     MAIL_HOST: ${MAIL_HOST:-}
     MAIL_PORT: ${MAIL_PORT:-587}

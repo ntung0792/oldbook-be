@@ -15,10 +15,13 @@ import org.springframework.context.annotation.Import;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
 		properties = { "VISITOR_KEY=test-key-test-key-test-key-test-key",
-				"TOKEN_KEY=" + IntegrationTest.TOKEN_KEY, "PHOTO_DIR=target/test-photos" })
+				"TOKEN_KEY=" + IntegrationTest.TOKEN_KEY, "METRICS_KEY=" + IntegrationTest.METRICS_KEY, "PHOTO_DIR=target/test-photos",
+				// Tests publish no measurements without this.
+				"management.prometheus.metrics.export.enabled=true" })
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 public @interface IntegrationTest {
 
 	String TOKEN_KEY = "test-token-key-test-token-key-test";
+	String METRICS_KEY = "test-metrics-key-test-metrics-key";
 }

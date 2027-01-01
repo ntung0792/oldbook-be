@@ -15,8 +15,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.web.client.RestClient;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -44,6 +47,24 @@ class StartupTest {
 	void refusesAMissingOrShortTokenKey(String key) {
 		assertThatThrownBy(() -> start(key).close())
 				.hasStackTraceContaining("TOKEN_KEY must be a random secret of at least 32 characters");
+	}
+
+	@Test
+	void publishesNoMeasurementsWithoutAKey() {
+		try (var context = start()) {
+			var client = RestClient.create("http://localhost:" + context.getEnvironment().getProperty("local.server.port"));
+			for (String key : List.of("", "Bearer ", "Bearer anything")) {
+				HttpStatusCode status = client.get().uri("/api/prometheus").header("Authorization", key)
+						.exchange((request, response) -> response.getStatusCode());
+				assertThat(status).isEqualTo(HttpStatus.UNAUTHORIZED);
+			}
+		}
+	}
+
+	@Test
+	void refusesAShortMetricsKey() {
+		assertThatThrownBy(() -> start("test-token-key-test-token-key-test", "--METRICS_KEY=too short").close())
+				.hasStackTraceContaining("METRICS_KEY must be empty or have at least 32 characters");
 	}
 
 	/** Until this version, every store was installed in one of two modes. Both become the same kind of store. */
@@ -82,7 +103,12 @@ class StartupTest {
 	}
 
 	private ConfigurableApplicationContext start(String tokenKey) {
+		return start(tokenKey, "--METRICS_KEY=");
+	}
+
+	private ConfigurableApplicationContext start(String tokenKey, String metricsKey) {
 		return SpringApplication.run(OldBookApplication.class,
+				metricsKey,
 				"--VISITOR_KEY=test-key-test-key-test-key-test-key",
 				"--TOKEN_KEY=" + tokenKey,
 				"--PHOTO_DIR=target/test-photos",

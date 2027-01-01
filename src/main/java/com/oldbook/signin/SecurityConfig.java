@@ -1,15 +1,21 @@
 package com.oldbook.signin;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 import java.io.IOException;
+import java.security.MessageDigest;
 
 import com.oldbook.common.ApiError;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
@@ -26,9 +32,11 @@ class SecurityConfig {
 	static final String OWNER_ADDRESSES = "/api/admin/**";
 
 	private final JsonMapper json;
+	private final String metricsKey;
 
-	SecurityConfig(JsonMapper json) {
+	SecurityConfig(JsonMapper json, MetricsProperties metrics) {
 		this.json = json;
+		this.metricsKey = metrics.key();
 	}
 
 	@Bean
@@ -37,6 +45,8 @@ class SecurityConfig {
 		return http
 				.authorizeHttpRequests(requests -> requests
 						.requestMatchers(HttpMethod.POST, "/api/admin/session", "/api/admin/session/refresh").permitAll()
+						.requestMatchers("/api/prometheus").access((login, context) ->
+								new AuthorizationDecision(hasMetricsKey(context.getRequest())))
 						.requestMatchers(OWNER_ADDRESSES).hasRole("OWNER")
 						.requestMatchers(HttpMethod.POST, "/api/customer/account").permitAll()
 						.requestMatchers("/api/customer/password-reset").permitAll()
@@ -70,6 +80,15 @@ class SecurityConfig {
 				.requestCache(AbstractHttpConfigurer::disable)
 				.logout(AbstractHttpConfigurer::disable)
 				.build();
+	}
+
+	private boolean hasMetricsKey(HttpServletRequest request) {
+		String sent = request.getHeader(HttpHeaders.AUTHORIZATION);
+		if (metricsKey.isEmpty() || sent == null) {
+			return false;
+		}
+		// Takes equally long for every wrong key, so nobody can guess it letter by letter.
+		return MessageDigest.isEqual(sent.getBytes(UTF_8), ("Bearer " + metricsKey).getBytes(UTF_8));
 	}
 
 	private void write(HttpServletResponse response, HttpStatus status, String code) throws IOException {
