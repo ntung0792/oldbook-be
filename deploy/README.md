@@ -554,6 +554,10 @@ backup, because the store does not need it.
 
    Then open <http://localhost:3000> and sign in with the name `owner` and the password.
 
+Grafana opens with **Application Overview**: whether the store works, and what customers notice. The buttons at the top lead to
+**JVM and Database**, to **Infrastructure**, and to the logs of the same time. The dashboards come from the files in
+`monitoring/grafana/dashboards`. Changes in the browser cannot be saved.
+
 To read the logs, open "Explore", choose "Loki" and search for `{service="api"}`. The other names are those in
 `compose.yaml`: `web`, `db` and so on.
 
