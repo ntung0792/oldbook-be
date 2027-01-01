@@ -491,6 +491,15 @@ alert reaches you.** It needs a server with a public address, so there is nothin
 | Store unreachable | See the steps below |
 | Disk above 85% | `docker system df` shows what uses the space. `docker images` shows images of old versions. Remove them by name with `docker image rm`. Look at `backups/` as well. If that is not enough, get a larger disk |
 | Memory above 90% | `docker stats --no-stream` shows the largest part. Restart it, for example `docker compose restart api`. If this happens often, take a server with 4 GB |
+| Customers see errors | Open "Application Overview" and read "Newest errors". If it began right after an update, [roll back](#update-and-roll-back) |
+| The store is slow | "Slowest addresses" shows which pages. Look at the processor in "Infrastructure". If one part uses it all, restart that part |
+| Java memory is almost full | `docker compose restart api`. If it comes back within days, the store has a fault or needs more memory |
+| The database does not answer | `docker compose ps db` and `docker compose logs --tail 100 db`. Check the disk with `df -h`, then `docker compose restart db` |
+| The disk is almost full | The same as "Disk above 85%" |
+| The server has little memory left | The same as "Memory above 90%" |
+| A part of the store is in trouble | `docker compose logs --tail 100` with the name from the email. Restarting it helps for now |
+| Measurements are missing | "store": the server does not run, see the steps below. Another name: `docker compose up -d --wait` starts missing parts |
+| Monitoring silent | Run the line of `check-monitoring.sh` from `crontab` yourself. It stops at the part that does not work. If Grafana and Prometheus work, look at the certificate with `docker compose logs web` |
 | Backup failed or missing | Read `backup.log`, solve the cause and run `./backup.sh`. If the server was off, check that `cron` runs again |
 | Certificate expires soon | `docker compose logs web`. Usually the domain or port 80 cannot be reached |
 
@@ -562,6 +571,31 @@ To read the logs, open "Explore", choose "Loki" and search for `{service="api"}`
 `compose.yaml`: `web`, `db` and so on.
 
 No other part of the monitoring can be reached from outside. Do not add ports to them.
+
+### Alerts by email
+
+Set `ALERT_EMAIL` in `.env` to your address and run `docker compose up -d --wait`. The emails use the mail settings of the
+store, see [Emails about orders](#emails-about-orders). You get one when
+
+- at least 5 requests and more than 5% fail within 10 minutes
+- one of 20 requests needs longer than 2 seconds, for 10 minutes. The AI assistant does not count, it is slow by nature
+- the memory of Java stays above 85% for 10 minutes
+- the database does not answer for 2 minutes
+- a disk is more than 85% full, or the server has less than 10% of its memory left for 15 minutes
+- a part uses more than 90% of its memory for 15 minutes, or starts 3 times within an hour
+- measurements are missing for 10 minutes
+
+A second email follows when everything is fine again. A problem that lasts is repeated once a day. [What to do](#what-to-do)
+has a line for each of them. The emails contain no data of customers.
+
+**When the monitoring itself stops**, it cannot send an email. So `check-monitoring.sh` sends a message to
+[Healthchecks.io](https://healthchecks.io) while Grafana and Prometheus work and the certificate is valid for 7 more days.
+When the messages stop, Healthchecks.io sends you an email. Create a check there with a period of 10 minutes and a grace
+time of 20 minutes, and add this line in `crontab -e`, with the address of your check:
+
+```
+*/10 * * * * /opt/oldbook/check-monitoring.sh https://hc-ping.com/your-secret-id > /opt/oldbook/check-monitoring.log 2>&1
+```
 
 ### A public address for Grafana
 

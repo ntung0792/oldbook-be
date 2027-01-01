@@ -1,0 +1,44 @@
+# Who gets the alerts, and what the emails look like.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: owner
+    receivers:
+      - uid: owner
+        type: email
+        settings:
+          addresses: ${ALERT_EMAIL}
+          singleEmail: true
+          subject: '{{ template "store.subject" . }}'
+          message: '{{ template "store.message" . }}'
+
+policies:
+  - orgId: 1
+    receiver: owner
+    # One email for each kind of problem.
+    group_by: [alertname]
+    group_wait: 30s
+    group_interval: 5m
+    # A problem that lasts is repeated once a day.
+    repeat_interval: 1d
+
+templates:
+  - orgId: 1
+    name: store
+    template: |
+      {{ define "store.subject" }}{{ if .Alerts.Firing }}Problem: {{ else }}Fine again: {{ end }}{{ .GroupLabels.alertname }}{{ end }}
+
+      {{ define "store.time" }}{{ . | tz "Asia/Ho_Chi_Minh" | date "15:04, 02/01/2006" }}{{ end }}
+
+      {{ define "store.message" }}
+      {{ range .Alerts.Firing }}
+      {{ .Annotations.text }}
+      Since: {{ template "store.time" .StartsAt }}
+      {{ end }}
+      {{ range .Alerts.Resolved }}
+      Fine again since {{ template "store.time" .EndsAt }}. The problem began at {{ template "store.time" .StartsAt }}.
+      {{ end }}
+      Dashboard: {{ .ExternalURL }}d/{{ (index .Alerts 0).Annotations.dashboard }}
+      What to do: https://github.com/ntung0792/oldbook-be/blob/main/deploy/README.md#what-to-do
+      {{ end }}
