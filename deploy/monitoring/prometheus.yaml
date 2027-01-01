@@ -1,0 +1,32 @@
+# What Prometheus measures. Every source is asked every 15 seconds.
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+
+scrape_configs:
+  - job_name: store
+    metrics_path: /api/prometheus
+    authorization:
+      credentials_file: /run/secrets/metrics_key
+    static_configs:
+      - targets: [api:8080]
+
+  - job_name: server
+    static_configs:
+      - targets: [node-exporter:9100]
+
+  - job_name: containers
+    static_configs:
+      - targets: [cadvisor:8080]
+    metric_relabel_configs:
+      # Short names: "service" is the name in compose.yaml, "project" the COMPOSE_PROJECT_NAME.
+      - source_labels: [container_label_com_docker_compose_service]
+        target_label: service
+      - source_labels: [container_label_com_docker_compose_project]
+        target_label: project
+      - regex: container_label_.*|image
+        action: labeldrop
+
+  - job_name: prometheus
+    static_configs:
+      - targets: [localhost:9090]

@@ -16,6 +16,7 @@ the data differ. Run every command in the folder of the installation, unless a s
 - [Back up and restore](#back-up-and-restore)
 - [Protect the server](#protect-the-server)
 - [Alerts and regular checks](#alerts-and-regular-checks)
+- [Monitoring](#monitoring)
 - [Memory](#memory)
 
 ## Build the images
@@ -164,6 +165,11 @@ the store would open, but `backup.sh` would fail.
 
 **The update that lets the owner delete books** changes no data. After a rollback, the older server cannot cancel an order
 that contains a deleted book. Everything else about such an order works.
+
+**The update with the monitoring** changes no data, and the monitoring is off until you set it up. Copy the new
+`compose.yaml` and the folder `monitoring` into the folder of the installation, and update the website and the server
+together. See [Monitoring](#monitoring). For a rollback, switch the monitoring off first, then put the old versions and
+the old `compose.yaml` back.
 
 To roll back, put the old versions back in `.env` and run the same command. The older server also works with the newer
 database, unless the notes of an update say otherwise. In that case, restore the backup from step 1.
@@ -516,6 +522,77 @@ Together with the updates, about 10 minutes: look at the curves for memory and d
 failed emails, and check that the copy of the backups on your other computer is from the last days. No alert covers failed
 emails and that copy.
 
+## Monitoring
+
+Optional, for the server of a real store. Six more programs measure the store and the server and keep all logs. You see
+them in Grafana, from any device.
+
+| Part | Task |
+|---|---|
+| Prometheus | Keeps the measurements for 15 days, or less if they need more than 2 GB |
+| Loki | Keeps the logs of all parts for 14 days, also after an update |
+| Alloy | Sends the logs to Loki |
+| Node Exporter, cAdvisor | Measure the server and every container |
+| Grafana | Shows everything |
+
+In a short test on 2027-01-02 they used about 450 MB of memory together. Their limits allow 1.5 GB, because the use grows
+with the days. They need about 7 GB of disk. A server with 2 GB is too small. Their data is not in the
+backup, because the store does not need it.
+
+### Switch on
+
+1. Create a key with `openssl rand -hex 32` and a password with `openssl rand -hex 24`. Keep the password in your
+   password manager.
+2. In `.env`, set `METRICS_KEY` to the key, `GRAFANA_PASSWORD` to the password, and `COMPOSE_PROFILES=monitoring`.
+3. Run `docker compose up -d --wait`. The first time, it downloads the six programs, which need about 3.6 GB of disk.
+4. Grafana is private: it can be reached only on the server itself. On your own computer, open a connection and leave it
+   open:
+
+   ```sh
+   ssh -N -L 3000:localhost:3000 you@your-server
+   ```
+
+   Then open <http://localhost:3000> and sign in with the name `owner` and the password.
+
+To read the logs, open "Explore", choose "Loki" and search for `{service="api"}`. The other names are those in
+`compose.yaml`: `web`, `db` and so on.
+
+No other part of the monitoring can be reached from outside. Do not add ports to them.
+
+### A public address for Grafana
+
+Only if you need the dashboards without SSH, for example on a phone. Everybody can then try to open this address, so it
+has an extra password before Grafana, and always uses HTTPS.
+
+1. Point a second domain name at the server, for example `monitor.example.com`.
+2. Create another password with `openssl rand -hex 24`, and turn it into the value for `MONITOR_LOGIN`:
+
+   ```sh
+   printf 'owner:%s' 'the-extra-password' | base64 -w 0
+   ```
+
+3. Set `MONITOR_ADDRESS` and `MONITOR_LOGIN` in `.env`, and run `docker compose up -d --wait`.
+4. Open `https://monitor.example.com`. The browser asks for the extra password, with the name `owner`. Then Grafana asks for
+   its own. Strangers see only "Sign in first."
+
+### Change a password
+
+- The extra one: change `MONITOR_LOGIN` in `.env` and run `docker compose up -d --wait`.
+- The one of Grafana: `GRAFANA_PASSWORD` counts only at the first start. Change it in Grafana at "Profile", or if you forgot
+  it: `docker compose exec grafana grafana cli admin reset-admin-password 'the-new-password'`
+
+### Switch off
+
+The store keeps running without the monitoring. Stop its parts first, then change `.env`:
+
+```sh
+docker compose rm -sf grafana prometheus loki alloy cadvisor node-exporter
+```
+
+Remove `monitoring` from `COMPOSE_PROFILES`, empty `MONITOR_ADDRESS`, and run `docker compose up -d --wait`. The collected
+measurements and logs stay. To delete them as well, remove the volumes that end with `_prometheus`, `_loki`, `_alloy` and
+`_grafana` **by name**, and never the other ones: `_db`, `_photos` and `_certificates` belong to the store.
+
 ## Memory
 
 Measured with one store: the server on 2026-12-30, the other parts on 2026-12-27. During the test of the server, photos of
@@ -528,7 +605,9 @@ Measured with one store: the server on 2026-12-30, the other parts on 2026-12-27
 | Website | 51 MB | 128 MB |
 | **Total** | **1,353 MB** | **1,584 MB** |
 
-Ollama is not included. It gets up to 4 GB more and needs a server with 4 cores and at least 8 GB.
+The [monitoring](#monitoring) is not included. It gets up to 1.5 GB more.
+
+Ollama is not included either. It gets up to 4 GB more and needs a server with 4 cores and at least 8 GB.
 
 One store fits on a server with 2 GB, which leaves about 400 MB for the system. The test ran on a development computer,
 not on such a server. Add 2 GB of swap as a safety margin:

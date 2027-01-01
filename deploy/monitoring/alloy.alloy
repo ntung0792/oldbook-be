@@ -1,0 +1,44 @@
+// Sends the logs of this installation's containers to Loki.
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=" + sys.env("PROJECT")]
+  }
+}
+
+// "service" is the name in compose.yaml, for example api.
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.process.containers.receiver]
+}
+
+loki.process "containers" {
+  forward_to = [loki.write.loki.receiver]
+
+  // An error of Java has many lines. They stay together as one entry, which begins with a date.
+  stage.match {
+    selector = "{service=\"api\"}"
+
+    stage.multiline {
+      firstline = "^\\d{4}-\\d{2}-\\d{2}T"
+    }
+  }
+}
+
+loki.write "loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
